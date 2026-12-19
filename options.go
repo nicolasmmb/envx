@@ -9,12 +9,16 @@ import (
 	"time"
 )
 
+// Option configures Load, MustLoad, and NewLoader.
 type Option func(*options)
 
+// PrecedenceMode controls which source wins when two sources set the same key.
 type PrecedenceMode int
 
 const (
+	// PrecedenceEnvWins lets environment variables override custom providers.
 	PrecedenceEnvWins PrecedenceMode = iota
+	// PrecedenceCustomWins lets custom providers override environment variables.
 	PrecedenceCustomWins
 )
 
@@ -31,18 +35,21 @@ type options struct {
 	watchErr      error
 }
 
+// WithProvider adds a custom provider. Providers added later override earlier ones.
 func WithProvider(p Provider) Option {
 	return func(o *options) {
 		o.providers = append(o.providers, p)
 	}
 }
 
+// WithPrefix makes envx read keys prefixed with PREFIX_ (upper-cased).
 func WithPrefix(prefix string) Option {
 	return func(o *options) {
 		o.prefix = strings.ToUpper(prefix)
 	}
 }
 
+// WithPrecedence chooses whether environment variables or custom providers win.
 func WithPrecedence(mode PrecedenceMode) Option {
 	return func(o *options) {
 		o.precedence = mode
@@ -81,6 +88,12 @@ func WithSlog(logger *slog.Logger) Option {
 	}
 }
 
+// WithOnReload registers a callback that runs after a reload changes the config.
+//
+// T must match the config type used with Load or NewLoader. A mismatch is
+// ignored after the type assertion; use the same type parameter.
+// Callbacks run one at a time in reload order. A panic is recovered and
+// reported to the logger and WithOnReloadError.
 func WithOnReload[T any](fn func(old *T, new *T)) Option {
 	return func(o *options) {
 		o.onReload = func(old any, new any) {
@@ -93,12 +106,17 @@ func WithOnReload[T any](fn func(old *T, new *T)) Option {
 	}
 }
 
+// WithOnReloadError registers a callback for reload and watcher errors.
 func WithOnReloadError(fn func(error)) Option {
 	return func(o *options) {
 		o.onReloadError = fn
 	}
 }
 
+// WithValidator registers a custom validator called after parse succeeds.
+//
+// T must match the config type used with Load or NewLoader. A mismatch
+// returns ErrUnsupportedType during Load.
 func WithValidator[T any](fn func(*T) error) Option {
 	return func(o *options) {
 		o.validator = func(cfg any) error {
@@ -111,6 +129,8 @@ func WithValidator[T any](fn func(*T) error) Option {
 	}
 }
 
+// WithWatch watches path every interval and reloads the config when content changes.
+// StartWatching validates the path and requires interval > 0.
 func WithWatch(path string, interval time.Duration) Option {
 	return func(o *options) {
 		abs, err := filepath.Abs(path)

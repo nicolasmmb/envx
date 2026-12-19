@@ -10,6 +10,8 @@ import (
 	"time"
 )
 
+// Load reads configuration into a new T using defaults, .env, custom providers,
+// and environment variables. It returns all field errors together in *MultiError.
 func Load[T any](opts ...Option) (*T, error) {
 	_, cfg, err := loadInternal[T](opts...)
 	return cfg, err
@@ -147,6 +149,7 @@ func wrapValidationError(err error) error {
 	return &Error{Field: "config", Err: fmt.Errorf("%w: %w", ErrValidation, err)}
 }
 
+// MustLoad is like Load but panics when loading fails.
 func MustLoad[T any](opts ...Option) *T {
 	cfg, err := Load[T](opts...)
 	if err != nil {
@@ -155,6 +158,7 @@ func MustLoad[T any](opts ...Option) *T {
 	return cfg
 }
 
+// Loader loads T, keeps the current value, and can watch a file for changes.
 type Loader[T any] struct {
 	opts       []Option
 	config     *T
@@ -170,6 +174,7 @@ type prefixAware interface {
 	PrefixAware() bool
 }
 
+// NewLoader creates a Loader that applies opts on every load and reload.
 func NewLoader[T any](opts ...Option) *Loader[T] {
 	l := &Loader[T]{opts: opts}
 	o := prepareOptions[T](opts)
@@ -177,6 +182,7 @@ func NewLoader[T any](opts ...Option) *Loader[T] {
 	return l
 }
 
+// Load loads the configuration and stores it as the current value.
 func (l *Loader[T]) Load() (*T, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -195,18 +201,24 @@ func (l *Loader[T]) loadLocked() (*T, error) {
 	return cfg, nil
 }
 
+// Get returns the current configuration. The returned pointer is read-only:
+// do not modify its fields. It may be shared with reload callbacks.
 func (l *Loader[T]) Get() *T {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
 	return l.config
 }
 
+// Version returns how many times the configuration was loaded successfully.
 func (l *Loader[T]) Version() int64 {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
 	return l.version
 }
 
+// StartWatching starts polling the path from WithWatch until StopWatching is called.
+// It returns ErrWatchNotConfigured without WithWatch and ErrInvalidOption for bad
+// options. Calling StartWatching twice is a no-op.
 func (l *Loader[T]) StartWatching() error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -351,6 +363,7 @@ func (l *Loader[T]) ensureConfigLoaded(o *options) error {
 	return nil
 }
 
+// StopWatching stops the watcher and waits for it to exit.
 func (l *Loader[T]) StopWatching() {
 	l.mu.Lock()
 	if !l.isWatching {
