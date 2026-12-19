@@ -16,7 +16,8 @@ func Env() Provider {
 	return &envProvider{}
 }
 
-func (envProvider) PrefixAware() bool { return true }
+func (envProvider) PrefixAware() bool       { return true }
+func (envProvider) skipKeyValidation() bool { return true }
 
 func (p *envProvider) Values() (map[string]any, error) {
 	values := make(map[string]any)
@@ -32,7 +33,8 @@ type defaultsProvider[T any] struct {
 	prefix string
 }
 
-func (p *defaultsProvider[T]) PrefixAware() bool { return true }
+func (p *defaultsProvider[T]) PrefixAware() bool       { return true }
+func (p *defaultsProvider[T]) skipKeyValidation() bool { return true }
 
 // Defaults returns a provider with the default values declared in envx tags.
 func Defaults[T any]() Provider {

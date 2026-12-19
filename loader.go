@@ -30,6 +30,9 @@ func loadInternal[T any](opts ...Option) (map[string]any, *T, error) {
 		if o.prefix != "" && (!ok || !pa.PrefixAware()) {
 			v = applyPrefix(v, o.prefix)
 		}
+		if err := validateProviderKeys(p, v); err != nil {
+			return nil, nil, err
+		}
 		for k, val := range v {
 			values[k] = val
 		}
@@ -383,6 +386,25 @@ func (l *Loader[T]) StopWatching() {
 	}
 
 	wg.Wait()
+}
+
+type keyValidationSkipper interface {
+	skipKeyValidation() bool
+}
+
+// validateProviderKeys rejects keys that are not SCREAMING_SNAKE_CASE.
+// Env and Defaults are skipped: the OS environment can contain unrelated
+// lowercase variables, and defaults are validated through the struct tags.
+func validateProviderKeys(p Provider, values map[string]any) error {
+	if s, ok := p.(keyValidationSkipper); ok && s.skipKeyValidation() {
+		return nil
+	}
+	for k := range values {
+		if !isScreamingSnake(k) {
+			return &Error{Field: k, Err: fmt.Errorf("%w: key %q must be SCREAMING_SNAKE_CASE", ErrInvalidKey, k)}
+		}
+	}
+	return nil
 }
 
 func applyPrefix(values map[string]any, prefix string) map[string]any {

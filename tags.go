@@ -78,6 +78,31 @@ func parseEnvxTag(raw string) envxTag {
 	return tag
 }
 
+// isScreamingSnake reports whether s is SCREAMING_SNAKE_CASE:
+// uppercase letters and digits, separated by single underscores, starting
+// with an uppercase letter and not ending with an underscore.
+func isScreamingSnake(s string) bool {
+	if s == "" || s[0] < 'A' || s[0] > 'Z' {
+		return false
+	}
+	prevUnderscore := false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
+			prevUnderscore = false
+		case c == '_':
+			if prevUnderscore {
+				return false
+			}
+			prevUnderscore = true
+		default:
+			return false
+		}
+	}
+	return !prevUnderscore
+}
+
 // nestedFieldPath returns the path prefix for a nested field. Anonymous
 // embedded structs promote their fields to the parent path unless the field
 // has an explicit name tag.

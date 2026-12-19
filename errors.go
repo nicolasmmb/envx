@@ -21,6 +21,10 @@ var (
 	ErrWatchNotConfigured = errors.New("watch not configured")
 	// ErrInvalidOption means an option received an invalid value.
 	ErrInvalidOption = errors.New("invalid option")
+	// ErrInvalidTag means a struct tag value is not valid.
+	ErrInvalidTag = errors.New("invalid tag")
+	// ErrInvalidKey means a provider key is not SCREAMING_SNAKE_CASE.
+	ErrInvalidKey = errors.New("invalid key")
 )
 
 // Error describes a problem on one config field.

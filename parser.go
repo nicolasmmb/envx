@@ -43,6 +43,10 @@ func parseStruct(v reflect.Value, t reflect.Type, path string, values map[string
 		if tag.Skip {
 			continue
 		}
+		if tag.Name != "" && !isScreamingSnake(tag.Name) {
+			errs = append(errs, &Error{Field: field.Name, Err: fmt.Errorf("%w: name %q must be SCREAMING_SNAKE_CASE", ErrInvalidTag, tag.Name)})
+			continue
+		}
 
 		if isNestedStruct(field.Type) {
 			nestedPath := nestedFieldPath(path, field, tag)
@@ -117,6 +121,10 @@ func checkRequired(v reflect.Value, t reflect.Type, path string, values map[stri
 
 		tag := parseEnvxTag(field.Tag.Get("envx"))
 		if tag.Skip {
+			continue
+		}
+		if tag.Name != "" && !isScreamingSnake(tag.Name) {
+			errs = append(errs, &Error{Field: field.Name, Err: fmt.Errorf("%w: name %q must be SCREAMING_SNAKE_CASE", ErrInvalidTag, tag.Name)})
 			continue
 		}
 
