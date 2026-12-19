@@ -80,16 +80,20 @@ func TestPlan_RecursiveTypeReturnsError(t *testing.T) {
 	}
 }
 
-func TestPlan_InvalidTagCachedError(t *testing.T) {
+func TestPlan_LowercaseNameAllowed(t *testing.T) {
 	type Config struct {
-		Port int `envx:"name=port"`
+		Port int `envx:"name=port,default=8080"`
 	}
 
-	tp := reflect.TypeOf(Config{})
-	_, err1 := planFor(tp)
-	_, err2 := planFor(tp)
-	if !errors.Is(err1, ErrInvalidTag) || !errors.Is(err2, ErrInvalidTag) {
-		t.Fatalf("expected cached ErrInvalidTag, got %v and %v", err1, err2)
+	plan, err := planFor(reflect.TypeOf(Config{}))
+	if err != nil {
+		t.Fatalf("planFor: %v", err)
+	}
+	if len(plan.fields) != 1 || plan.fields[0].key != "port" {
+		t.Fatalf("expected exact lowercase key, got %#v", plan.fields[0])
+	}
+	if got := planDefaults(plan)["port"]; got != "8080" {
+		t.Fatalf("default port = %q", got)
 	}
 }
 

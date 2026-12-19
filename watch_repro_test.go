@@ -13,7 +13,7 @@ import (
 
 func TestWatchRepro_SameModTimeContentChange(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(path, []byte(`{"port": 8080}`), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(`{"PORT": 8080}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(path)
@@ -41,7 +41,7 @@ func TestWatchRepro_SameModTimeContentChange(t *testing.T) {
 	}
 	defer loader.StopWatching()
 
-	if err := os.WriteFile(path, []byte(`{"port": 9090}`), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(`{"PORT": 9090}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chtimes(path, oldMod, oldMod); err != nil {
@@ -61,7 +61,7 @@ func TestWatchRepro_SameModTimeContentChange(t *testing.T) {
 
 func TestWatchRepro_DeletedFileReportsError(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(path, []byte(`{"port": 8080}`), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(`{"PORT": 8080}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -100,7 +100,7 @@ func TestWatchRepro_DeletedFileReportsError(t *testing.T) {
 
 func TestWatchRepro_RecreatedFileTriggersReload(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(path, []byte(`{"port": 8080}`), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(`{"PORT": 8080}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	old := time.Now().Add(-time.Hour)
@@ -128,7 +128,7 @@ func TestWatchRepro_RecreatedFileTriggersReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	time.Sleep(50 * time.Millisecond)
-	if err := os.WriteFile(path, []byte(`{"port": 9090}`), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(`{"PORT": 9090}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	// Older mtime than the original file would be ignored by mtime-based watching.

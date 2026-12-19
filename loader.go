@@ -23,6 +23,15 @@ func loadInternal[T any](opts ...Option) (map[string]any, *T, error) {
 		return nil, nil, o.optionErr
 	}
 
+	fieldKeys := make(map[string]bool)
+	if t, err := resolveStructType[T](); err == nil {
+		plan, err := planFor(t)
+		if err != nil {
+			return nil, nil, err
+		}
+		collectFieldKeys(plan, o.prefix, fieldKeys)
+	}
+
 	values := make(map[string]any)
 	for _, p := range o.providers {
 		v, err := p.Values()
@@ -33,7 +42,8 @@ func loadInternal[T any](opts ...Option) (map[string]any, *T, error) {
 		if o.prefix != "" && (!ok || !pa.PrefixAware()) {
 			v = applyPrefix(v, o.prefix)
 		}
-		if err := validateProviderKeys(p, v); err != nil {
+		v, err = normalizeProviderValues(p, v, fieldKeys)
+		if err != nil {
 			return nil, nil, err
 		}
 		for k, val := range v {
@@ -418,19 +428,67 @@ type keyValidationSkipper interface {
 	skipKeyValidation() bool
 }
 
-// validateProviderKeys rejects keys that are not SCREAMING_SNAKE_CASE.
-// Env and Defaults are skipped: the OS environment can contain unrelated
-// lowercase variables, and defaults are validated through the struct tags.
-func validateProviderKeys(p Provider, values map[string]any) error {
-	if s, ok := p.(keyValidationSkipper); ok && s.skipKeyValidation() {
-		return nil
-	}
-	for k := range values {
-		if !isScreamingSnake(k) {
-			return &Error{Field: k, Err: fmt.Errorf("%w: key %q must be SCREAMING_SNAKE_CASE", ErrInvalidKey, k)}
+type unknownLowercaseIgnorer interface {
+	ignoreUnknownLowercaseKeys() bool
+}
+
+// collectFieldKeys maps each leaf config key to whether it came from an
+// explicit name tag.
+func collectFieldKeys(plan *structPlan, prefix string, out map[string]bool) {
+	for _, fp := range plan.fields {
+		switch fp.kind {
+		case planNested, planNestedPointer:
+			collectFieldKeys(fp.plan, prefix, out)
+		default:
+			key := withPrefix(prefix, fp.key)
+			explicit := fp.tag.Name != ""
+			if prev, ok := out[key]; ok {
+				out[key] = prev || explicit
+			} else {
+				out[key] = explicit
+			}
 		}
 	}
-	return nil
+}
+
+// normalizeProviderValues validates provider keys.
+//
+// A field without a name tag requires a SCREAMING_SNAKE_CASE key. Lowercase
+// keys for auto-named fields fail with ErrInvalidKey. A field with a name tag
+// matches that name exactly, whatever its case. Unrelated lowercase keys are
+// ignored for Env and rejected for other providers.
+func normalizeProviderValues(p Provider, values map[string]any, fieldKeys map[string]bool) (map[string]any, error) {
+	if s, ok := p.(keyValidationSkipper); ok && s.skipKeyValidation() {
+		return values, nil
+	}
+	ignoreUnknown := false
+	if e, ok := p.(unknownLowercaseIgnorer); ok && e.ignoreUnknownLowercaseKeys() {
+		ignoreUnknown = true
+	}
+
+	out := make(map[string]any, len(values))
+	for k, v := range values {
+		if explicit, ok := fieldKeys[k]; ok && explicit {
+			out[k] = v
+			continue
+		}
+		if isScreamingSnake(k) {
+			out[k] = v
+			continue
+		}
+		_, known := fieldKeys[strings.ToUpper(k)]
+		if ignoreUnknown && !known {
+			continue
+		}
+		if ignoreUnknown {
+			explicit, _ := fieldKeys[strings.ToUpper(k)]
+			if explicit {
+				continue
+			}
+		}
+		return nil, &Error{Field: k, Err: fmt.Errorf("%w: key %q must be SCREAMING_SNAKE_CASE", ErrInvalidKey, k)}
+	}
+	return out, nil
 }
 
 func applyPrefix(values map[string]any, prefix string) map[string]any {
@@ -440,16 +498,17 @@ func applyPrefix(values map[string]any, prefix string) map[string]any {
 	p := prefix + "_"
 	prefixed := make(map[string]any, len(values))
 
-	// Preserve explicitly prefixed keys first.
+	// Preserve explicitly prefixed keys first. Compare case-insensitively so
+	// a lowercase prefixed key is not prefixed twice.
 	for k, v := range values {
-		if strings.HasPrefix(k, p) {
+		if strings.HasPrefix(strings.ToUpper(k), p) {
 			prefixed[k] = v
 		}
 	}
 
 	// Prefix only non-prefixed keys, without overriding explicit ones.
 	for k, v := range values {
-		if strings.HasPrefix(k, p) {
+		if strings.HasPrefix(strings.ToUpper(k), p) {
 			continue
 		}
 		target := p + k

@@ -121,7 +121,7 @@ func TestFunctionalLoader_HotReload(t *testing.T) {
 	dir := t.TempDir()
 	configPath := filepath.Join(dir, "config.json")
 
-	if err := os.WriteFile(configPath, []byte(`{"port":3000,"name":"api"}`), 0644); err != nil {
+	if err := os.WriteFile(configPath, []byte(`{"PORT":3000,"NAME":"api"}`), 0644); err != nil {
 		t.Fatalf("write initial config: %v", err)
 	}
 
@@ -164,7 +164,7 @@ func TestFunctionalLoader_HotReload(t *testing.T) {
 	defer loader.StopWatching()
 
 	time.Sleep(40 * time.Millisecond)
-	if err := os.WriteFile(configPath, []byte(`{"port":3333,"name":"worker"}`), 0644); err != nil {
+	if err := os.WriteFile(configPath, []byte(`{"PORT":3333,"NAME":"worker"}`), 0644); err != nil {
 		t.Fatalf("write updated config: %v", err)
 	}
 

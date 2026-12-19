@@ -1,14 +1,17 @@
 {
-  "name": "envx-complete",
-  "env": "local",
-  "port": 8080,
-  "database": {
-    "url": "postgres://localhost/envx_complete",
-    "poolSize": 15
+  "NAME": "envx-complete",
+  "ENV": "local",
+  "PORT": 8080,
+  "DATABASE": {
+    "URL": "postgres://localhost/envx_complete",
+    "POOL_SIZE": 15
   },
-  "features": {
-    "debug": true,
-    "allowedOrigins": ["http://localhost:3000", "http://localhost:5173"]
+  "FEATURES": {
+    "DEBUG": true,
+    "ALLOWED_ORIGINS": [
+      "http://localhost:3000",
+      "http://localhost:5173"
+    ]
   },
-  "shutdownGrace": "15s"
+  "SHUTDOWN_GRACE": "15s"
 }
