@@ -38,10 +38,6 @@ func loadInternal[T any](opts ...Option) (map[string]any, *T, error) {
 		return nil, nil, err
 	}
 
-	if err := validateRequiredAgainstValues(&cfg, values, o.prefix); err != nil {
-		return nil, nil, err
-	}
-
 	if err := runOptionValidator(o.validator, &cfg); err != nil {
 		return nil, nil, err
 	}
