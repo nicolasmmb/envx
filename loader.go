@@ -97,7 +97,7 @@ func (l *Loader[T]) reloadConfig(o *options) {
 	l.version++
 	l.mu.Unlock()
 
-	l.triggerOnReload(o, oldConfig, newConfig)
+	l.triggerOnReload(o, deepCopy(oldConfig), deepCopy(newConfig))
 }
 
 func (l *Loader[T]) logReloadError(o *options, msg string, err error) {
@@ -201,12 +201,12 @@ func (l *Loader[T]) loadLocked() (*T, error) {
 	return cfg, nil
 }
 
-// Get returns the current configuration. The returned pointer is read-only:
-// do not modify its fields. It may be shared with reload callbacks.
+// Get returns an independent deep copy of the current configuration.
+// The caller may modify the returned value without affecting the loader.
 func (l *Loader[T]) Get() *T {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
-	return l.config
+	return deepCopy(l.config)
 }
 
 // Version returns how many times the configuration was loaded successfully.
