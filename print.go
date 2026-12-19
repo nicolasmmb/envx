@@ -39,36 +39,54 @@ func PrintTo[T any](w io.Writer, cfg *T) {
 }
 
 func printStruct(w io.Writer, v reflect.Value, t reflect.Type, indent string) {
-	for i := 0; i < t.NumField(); i++ {
-		field := t.Field(i)
-		fv := v.Field(i)
+	plan, err := planFor(t)
+	if err != nil {
+		fmt.Fprintf(w, "%s<invalid config: %v>\n", indent, err)
+		return
+	}
+	printPlan(w, v, plan, indent)
+}
 
-		tag := parseEnvxTag(field.Tag.Get("envx"))
-		if tag.Skip {
-			continue
-		}
+func printPlan(w io.Writer, v reflect.Value, plan *structPlan, indent string) {
+	for _, fp := range plan.fields {
+		fv := v.Field(fp.index)
 
-		if isNestedStruct(field.Type) {
-			if field.Anonymous && tag.Name == "" {
-				printStruct(w, fv, field.Type, indent)
+		switch fp.kind {
+		case planNested:
+			if fp.field.Anonymous && fp.tag.Name == "" {
+				printPlan(w, fv, fp.plan, indent)
 				continue
 			}
-			fmt.Fprintf(w, "%s%s:\n", indent, field.Name)
-			printStruct(w, fv, field.Type, indent+"  ")
-			continue
-		}
+			fmt.Fprintf(w, "%s%s:\n", indent, fp.field.Name)
+			printPlan(w, fv, fp.plan, indent+"  ")
 
-		name := toScreamingSnake(field.Name)
-		if tag.Name != "" {
-			name = tag.Name
-		}
-		val := fmt.Sprintf("%v", fv.Interface())
+		case planNestedPointer:
+			if fp.field.Anonymous && fp.tag.Name == "" {
+				if fv.IsNil() {
+					fmt.Fprintf(w, "%s<nil>\n", indent)
+					continue
+				}
+				printPlan(w, fv.Elem(), fp.plan, indent)
+				continue
+			}
+			fmt.Fprintf(w, "%s%s:\n", indent, fp.field.Name)
+			if fv.IsNil() {
+				fmt.Fprintf(w, "%s  <nil>\n", indent)
+				continue
+			}
+			printPlan(w, fv.Elem(), fp.plan, indent+"  ")
 
-		if isSecret(field, tag) && len(val) > 0 {
-			val = maskSecretValue(val)
+		default:
+			name := toScreamingSnake(fp.field.Name)
+			if fp.tag.Name != "" {
+				name = fp.tag.Name
+			}
+			val := fmt.Sprintf("%v", fv.Interface())
+			if fp.secret && len(val) > 0 {
+				val = maskSecretValue(val)
+			}
+			fmt.Fprintf(w, "%s%-25s = %s\n", indent, name, val)
 		}
-
-		fmt.Fprintf(w, "%s%-25s = %s\n", indent, name, val)
 	}
 }
 

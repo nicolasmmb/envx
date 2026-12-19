@@ -52,7 +52,11 @@ func (p *defaultsProvider[T]) Values() (map[string]any, error) {
 		return nil, err
 	}
 
-	strDefaults := extractDefaults(t, "")
+	plan, err := planFor(t)
+	if err != nil {
+		return nil, err
+	}
+	strDefaults := planDefaults(plan)
 
 	values := make(map[string]any)
 	for k, v := range strDefaults {
@@ -63,31 +67,6 @@ func (p *defaultsProvider[T]) Values() (map[string]any, error) {
 		values[key] = v
 	}
 	return values, nil
-}
-
-func extractDefaults(t reflect.Type, path string) map[string]string {
-	values := make(map[string]string)
-	for i := 0; i < t.NumField(); i++ {
-		field := t.Field(i)
-
-		tag := parseEnvxTag(field.Tag.Get("envx"))
-		if tag.Skip {
-			continue
-		}
-
-		if isNestedStruct(field.Type) {
-			nestedPath := nestedFieldPath(path, field, tag)
-			for k, v := range extractDefaults(field.Type, nestedPath) {
-				values[k] = v
-			}
-			continue
-		}
-
-		if tag.HasDefault {
-			values[fieldKey(path, field.Name, tag.Name)] = tag.Default
-		}
-	}
-	return values
 }
 
 type fileProvider struct {
