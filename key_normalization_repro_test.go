@@ -138,35 +138,42 @@ func TestKeyRule_UnrelatedLowercaseEnvVarIsIgnored(t *testing.T) {
 	}
 }
 
-func TestKeyRule_LowercaseNameTagFails(t *testing.T) {
+func TestKeyRule_LowercaseNameTagMatchesExact(t *testing.T) {
 	type Config struct {
 		Port int `envx:"name=port,default=8080"`
 	}
 
-	_, err := envx.Load[Config]()
-	if err == nil {
-		t.Fatal("expected error for invalid name tag")
+	cfg, err := envx.Load[Config](envx.WithProvider(envx.Map(map[string]string{"port": "9000"})))
+	if err != nil {
+		t.Fatalf("load: %v", err)
 	}
-	if !errors.Is(err, envx.ErrInvalidTag) {
-		t.Fatalf("expected ErrInvalidTag, got %v", err)
+	if cfg.Port != 9000 {
+		t.Fatalf("port=9000 must match name=port, got %d", cfg.Port)
 	}
-	msg := err.Error()
-	if !strings.Contains(msg, `"port"`) || !strings.Contains(msg, "SCREAMING_SNAKE_CASE") {
-		t.Fatalf("expected clear message with tag name and rule, got %q", msg)
+
+	cfg, err = envx.Load[Config](envx.WithProvider(envx.Map(map[string]string{"PORT": "9000"})))
+	if err != nil {
+		t.Fatalf("load uppercase: %v", err)
+	}
+	if cfg.Port != 8080 {
+		t.Fatalf("PORT must not match name=port, got %d", cfg.Port)
 	}
 }
 
-func TestKeyRule_NestedLowercaseNameTagFails(t *testing.T) {
+func TestKeyRule_NestedLowercaseNameTagExact(t *testing.T) {
 	type Server struct {
-		Port int `envx:"name=port"`
+		Port int `envx:"name=port,default=8080"`
 	}
 	type Config struct {
 		Server Server
 	}
 
-	_, err := envx.Load[Config]()
-	if !errors.Is(err, envx.ErrInvalidTag) {
-		t.Fatalf("expected ErrInvalidTag for nested invalid name tag, got %v", err)
+	cfg, err := envx.Load[Config](envx.WithProvider(envx.Map(map[string]string{"SERVER_port": "9000"})))
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if cfg.Server.Port != 9000 {
+		t.Fatalf("SERVER_port=9000 must match nested name=port, got %d", cfg.Server.Port)
 	}
 }
 

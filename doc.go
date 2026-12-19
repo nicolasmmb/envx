@@ -12,13 +12,38 @@
 //	envx:"name=NAME,required=true,secret=true,default=8080"
 //	envx:"-" // ignore the field
 //
-// Field names become SCREAMING_SNAKE_CASE keys when name is omitted. Nested
-// structs use the field name as a key prefix. Anonymous embedded structs
-// promote their fields without a prefix unless they have a name tag.
-// A name tag must be SCREAMING_SNAKE_CASE; an invalid name fails with
-// ErrInvalidTag. Provider keys from Map, .env, and custom providers must also
-// be SCREAMING_SNAKE_CASE; an invalid key fails with ErrInvalidKey. envx does
-// not change key case.
+// # Key naming rules
+//
+// All providers (Env, Map, .env, JSON, and custom providers) follow the same
+// key rules.
+//
+// When name is omitted, the field key is the field name in SCREAMING_SNAKE_CASE
+// (Port -> PORT, DatabaseURL -> DATABASE_URL) and the key must be
+// SCREAMING_SNAKE_CASE. A lowercase key for an auto-named field fails with
+// ErrInvalidKey.
+//
+// When name is present, envx matches the tag value exactly, whatever its case:
+// name=port matches port and does not match PORT; name=MyKey matches MyKey.
+//
+// Nested structs prefix leaf keys with the parent field name in
+// SCREAMING_SNAKE_CASE plus "_" (Server.Port -> SERVER_PORT). A nested field
+// whose name already starts with the parent path uses that name as the full
+// key (Database.URL with name=DATABASE_URL -> DATABASE_URL). Anonymous
+// embedded structs promote fields without a prefix unless they have a name
+// tag.
+//
+// WithPrefix uppercases the prefix and adds it with "_" to the field key:
+// WithPrefix("API") + Port -> API_PORT; WithPrefix("API") + name=port ->
+// API_port.
+//
+// JSON keys keep their exact case and nested objects are flattened with "_" as
+// written: {"SERVER":{"port":9000}} -> SERVER_port. Lowercase JSON keys fail
+// with ErrInvalidKey unless they exactly match a name tag.
+//
+// Environment variables are read as-is. Unrelated lowercase variables are
+// ignored. A lowercase env key that matches an auto-named field fails with
+// ErrInvalidKey. A missing value fails only when required=true; otherwise the
+// default or zero value is used.
 //
 // # Supported types
 //

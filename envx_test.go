@@ -377,7 +377,7 @@ func (p *togglingProvider) Values() (map[string]any, error) {
 
 func TestLoader_ReloadErrorIsLogged(t *testing.T) {
 	tmpfile := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(tmpfile, []byte(`{"port": 8080}`), 0644); err != nil {
+	if err := os.WriteFile(tmpfile, []byte(`{"PORT": 8080}`), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -411,7 +411,7 @@ func TestLoader_ReloadErrorIsLogged(t *testing.T) {
 
 	// Trigger reload
 	time.Sleep(20 * time.Millisecond)
-	if err := os.WriteFile(tmpfile, []byte(`{"port": 9090}`), 0644); err != nil {
+	if err := os.WriteFile(tmpfile, []byte(`{"PORT": 9090}`), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -755,7 +755,7 @@ func TestLoader_Concurrency(t *testing.T) {
 func TestLoader_OnReload(t *testing.T) {
 	// Create temp file
 	tmpfile := filepath.Join(t.TempDir(), "config.json")
-	initialContent := `{"port": 8080, "debug": false}`
+	initialContent := `{"PORT": 8080, "DEBUG": false}`
 	if err := os.WriteFile(tmpfile, []byte(initialContent), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -795,7 +795,7 @@ func TestLoader_OnReload(t *testing.T) {
 	defer loader.StopWatching()
 
 	// Modify file - Change Port
-	newContent := `{"port": 9090, "debug": false}`
+	newContent := `{"PORT": 9090, "DEBUG": false}`
 	time.Sleep(100 * time.Millisecond) // Ensure mtime passes
 	if err := os.WriteFile(tmpfile, []byte(newContent), 0644); err != nil {
 		t.Fatal(err)
@@ -821,7 +821,7 @@ func TestLoader_OnReload(t *testing.T) {
 
 func TestLoader_StartWatchingInvalidInterval(t *testing.T) {
 	tmpfile := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(tmpfile, []byte(`{"port": 8080}`), 0644); err != nil {
+	if err := os.WriteFile(tmpfile, []byte(`{"PORT": 8080}`), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -843,7 +843,7 @@ func TestLoader_StartWatchingInvalidInterval(t *testing.T) {
 
 func TestLoader_StartWatchingFailsInitialLoad(t *testing.T) {
 	tmpfile := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(tmpfile, []byte(`{"port": 8080}`), 0644); err != nil {
+	if err := os.WriteFile(tmpfile, []byte(`{"PORT": 8080}`), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -985,7 +985,7 @@ func TestApplyPrefixForMapProvider_PrefixedKeyWinsOverUnprefixed(t *testing.T) {
 
 func TestWithLogger(t *testing.T) {
 	tmpfile := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(tmpfile, []byte(`{"port": 8080}`), 0644); err != nil {
+	if err := os.WriteFile(tmpfile, []byte(`{"PORT": 8080}`), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1119,13 +1119,21 @@ func TestUtilityCoverage(t *testing.T) {
 
 	out := make(map[string]any)
 	flattenMap("", map[string]any{
-		"app": map[string]any{
-			"ports": []any{"1", "2"},
-			"name":  "svc",
+		"APP": map[string]any{
+			"PORTS": []any{"1", "2"},
+			"NAME":  "svc",
 		},
 	}, out)
 	if _, ok := out["APP_PORTS"]; !ok {
 		t.Fatalf("expected APP_PORTS in flattened map, got %#v", out)
+	}
+
+	lower := make(map[string]any)
+	flattenMap("", map[string]any{
+		"app": map[string]any{"ports": []any{"1"}},
+	}, lower)
+	if _, ok := lower["app_ports"]; !ok {
+		t.Fatalf("expected exact lowercase key app_ports, got %#v", lower)
 	}
 
 	parts := splitCSV(`a,"b`)
@@ -1452,7 +1460,7 @@ func TestStartWatchingNoPathAndTwice(t *testing.T) {
 	}
 
 	tmpfile := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(tmpfile, []byte(`{"port": 8080}`), 0644); err != nil {
+	if err := os.WriteFile(tmpfile, []byte(`{"PORT": 8080}`), 0644); err != nil {
 		t.Fatal(err)
 	}
 	loader = NewLoader[Config](WithProvider(File(tmpfile)), WithWatch(tmpfile, 10*time.Millisecond))
@@ -1546,7 +1554,7 @@ func TestSetFieldSliceItemError(t *testing.T) {
 
 func TestFileProviderValuesJSONSuccess(t *testing.T) {
 	tmpfile := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(tmpfile, []byte(`{"port": 8080, "nested": {"name": "api"}}`), 0644); err != nil {
+	if err := os.WriteFile(tmpfile, []byte(`{"PORT": 8080, "NESTED": {"NAME": "api"}}`), 0644); err != nil {
 		t.Fatalf("write json: %v", err)
 	}
 	provider := File(tmpfile)
@@ -1589,7 +1597,7 @@ func TestWatchLoopBranches(t *testing.T) {
 	o := defaultOptions()
 	o.watchEvery = time.Millisecond
 	tmpfile := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(tmpfile, []byte(`{"port": 1}`), 0644); err != nil {
+	if err := os.WriteFile(tmpfile, []byte(`{"PORT": 1}`), 0644); err != nil {
 		t.Fatalf("write: %v", err)
 	}
 	o.watchPath = tmpfile

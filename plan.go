@@ -74,13 +74,6 @@ func buildPlan(t reflect.Type, path string, stack map[reflect.Type]bool) (*struc
 		if tag.Skip {
 			continue
 		}
-		if tag.Name != "" && !isScreamingSnake(tag.Name) {
-			return nil, &Error{
-				Field: field.Name,
-				Err:   fmt.Errorf("%w: name %q must be SCREAMING_SNAKE_CASE", ErrInvalidTag, tag.Name),
-			}
-		}
-
 		fp := &fieldPlan{
 			index:  i,
 			field:  field,

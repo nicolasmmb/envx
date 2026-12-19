@@ -215,6 +215,172 @@ Use `envx:"-"` to ignore a field.
 Use `deprecated=true` to log a warning when a key is used.
 Enum values are declared by the type, not by tags. See [Enums](#enums).
 
+### Key Naming Rules
+
+All providers (`Env`, `Map`, `.env`, JSON, custom providers) follow the same key rules.
+
+#### Field without `name`
+
+The key is the field name in `SCREAMING_SNAKE_CASE`:
+
+| Field | Key |
+|---|---|
+| `Port` | `PORT` |
+| `DatabaseURL` | `DATABASE_URL` |
+| `Server.Port` | `SERVER_PORT` |
+
+The key must be `SCREAMING_SNAKE_CASE`. A lowercase key is an error (`ErrInvalidKey`) for fields without `name`:
+
+| Source | Input | Result |
+|---|---|---|
+| `Map` | `{"PORT": "9000"}` | accepted |
+| `Map` | `{"port": "9000"}` | `ErrInvalidKey` |
+| `.env` | `PORT=9000` | accepted |
+| `.env` | `port=9000` | `ErrInvalidKey` |
+| env | `PORT=9000` | accepted |
+| env | `port=9000` | `ErrInvalidKey` |
+| JSON | `{"PORT": 9000}` | accepted |
+| JSON | `{"port": 9000}` | `ErrInvalidKey` |
+
+#### Field with `name`
+
+The key is the exact `name` value, whatever its case. Matching is case-sensitive:
+
+```go
+type Config struct {
+    Port  int `envx:"name=port,default=8080"`
+    Value int `envx:"name=MyKey,default=1"`
+}
+```
+
+| Source | Input | Result |
+|---|---|---|
+| `Map` | `{"port": "9000"}` | accepted |
+| `Map` | `{"PORT": "9000"}` | does not match; uses default or zero |
+| `.env` | `port=9000` | accepted |
+| env | `port=9000` | accepted |
+| JSON | `{"port": 9000}` | accepted |
+| JSON | `{"PORT": 9000}` | does not match |
+| `Map` | `{"MyKey": "2"}` | accepted |
+
+`name=PORT` (uppercase) matches `PORT` and does not match `port`. With `required=true`, a missing exact key returns `ErrRequired`. An optional missing field keeps its default or zero value.
+
+#### Nested structs
+
+The nested struct adds a prefix to leaf keys. The default prefix is the parent field name in `SCREAMING_SNAKE_CASE` plus `_`:
+
+```go
+type Config struct {
+    Server struct {
+        Port int // key SERVER_PORT
+    }
+    Database struct {
+        URL string `envx:"name=DATABASE_URL"` // already starts with DATABASE_ → full key DATABASE_URL
+    }
+}
+```
+
+A nested field with `name=PORT` keeps the exact suffix:
+
+```go
+type Server struct {
+    Port int `envx:"name=port"`
+}
+type Config struct {
+    Server Server
+}
+```
+
+Field key: `SERVER_` + `port` = `SERVER_port`.
+
+When a nested field's `name` already starts with the parent path (`DATABASE_URL` inside `Database`), envx uses it as the full key instead of adding the prefix twice.
+
+#### Embedded structs
+
+Anonymous embedded structs promote fields without a prefix:
+
+```go
+type Database struct {
+    URL string `envx:"name=URL"`
+}
+type Config struct {
+    Database // key URL
+}
+```
+
+Add a `name` tag on the embedded field to add a prefix:
+
+```go
+type Config struct {
+    Database `envx:"name=BASE"` // key BASE_URL
+}
+```
+
+#### JSON nested keys
+
+JSON keys keep their exact case. Nested objects are flattened with `_` exactly as written:
+
+```json
+{
+  "SERVER": {
+    "port": 9000
+  }
+}
+```
+
+Flattened key: `SERVER_port`. It matches `Server.Port` with `name=port`:
+
+```go
+type Server struct {
+    Port int `envx:"name=port"`
+}
+type Config struct {
+    Server Server
+}
+```
+
+Lowercase segments produce different keys and follow the same validation rules:
+
+| JSON | Flattened key | Matches |
+|---|---|---|
+| `{"SERVER": {"PORT": 9000}}` | `SERVER_PORT` | `Server.Port` without `name` |
+| `{"SERVER": {"port": 9000}}` | `SERVER_port` | `Server.Port` with `name=port` |
+| `{"server": {"port": 9000}}` | `server_port` | invalid: `ErrInvalidKey` |
+| `{"server": {"PORT": 9000}}` | `server_PORT` | invalid: `ErrInvalidKey` |
+
+To use lowercase JSON keys, give the nested field a lowercase `name`:
+
+```go
+type Server struct {
+    Port int `envx:"name=port"`
+}
+type Config struct {
+    Server Server `envx:"name=server"`
+}
+```
+
+Now `{"server": {"port": 9000}}` flattens to `server_port` and matches.
+
+#### Prefix and key
+
+`WithPrefix` uppercases the prefix and adds `_` to the field key:
+
+| Field | Prefix | Key |
+|---|---|---|
+| `Port` | `API` | `API_PORT` |
+| `Port` with `name=PORT` | `API` | `API_PORT` |
+| `Port` with `name=port` | `API` | `API_port` |
+
+The final key goes through the same exact matching.
+
+#### Environment and JSON differences
+
+- Environment variables from the OS are read as-is. Unrelated lowercase variables such as `http_proxy` are ignored unless a config field maps to them (for example `envx:"name=http_proxy"`).
+- Lowercase environment keys that match an auto-named field (`port` for `PORT`) fail with `ErrInvalidKey`.
+- Lowercase environment keys with the wrong case for an uppercase `name=PORT` are treated as missing; with `required=true` the result is `ErrRequired`.
+- JSON keys are not transformed. Lowercase JSON keys fail with `ErrInvalidKey` unless they exactly match a `name` tag.
+- A missing value is an error only when `required=true`. Otherwise envx uses the tag `default` or the zero value.
+
 ### Enums
 
 envx validates enum values from the type itself. The `enum=` struct tag is no
@@ -511,14 +677,16 @@ DEBUG                     = false
 `config.json`:
 ```json
 {
-  "port": 3000,
-  "databaseURL": "postgres://prod/db",
-  "server": {
-    "host": "0.0.0.0",
-    "port": 443
+  "PORT": 3000,
+  "DATABASE_URL": "postgres://prod/db",
+  "SERVER": {
+    "HOST": "0.0.0.0",
+    "PORT": 443
   }
 }
 ```
+
+JSON keys keep their exact case. Nested objects are flattened with `_` as written (`SERVER` + `PORT` → `SERVER_PORT`). Lowercase keys are rejected with `ErrInvalidKey` unless they match a `name` tag exactly. See [Key Naming Rules](#key-naming-rules).
 
 ---
 
@@ -753,7 +921,7 @@ envx.PrecedenceCustomWins
 >
 > 🔁 File watching starts only when WithWatch is set, the interval is greater than zero, and the initial load succeeds. StartWatching returns `ErrWatchNotConfigured` or `ErrInvalidOption`.
 
-Field keys are always `SCREAMING_SNAKE_CASE`. envx does not change key case. A `name` tag must be `SCREAMING_SNAKE_CASE`: `name=port` fails with `ErrInvalidTag`, while `name=PORT` is valid. Provider keys from `Map`, `.env`, and custom providers must also be `SCREAMING_SNAKE_CASE`: `Map{"port": "9000"}` fails with `ErrInvalidKey`. JSON keys are converted to `SCREAMING_SNAKE_CASE`. Environment variables from the OS are matched exactly; unrelated lowercase variables are ignored. Across providers, the later provider wins.
+See [Key Naming Rules](#key-naming-rules) for how keys are built, matched, and validated across all providers. Across providers, the later provider wins.
 
 ### Providers
 

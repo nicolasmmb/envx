@@ -57,7 +57,7 @@ func TestPrint_NilConfigDoesNotPanic(t *testing.T) {
 
 func TestLoad_JSONFloatIntoIntReturnsErrParse(t *testing.T) {
 	tmpfile := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(tmpfile, []byte(`{"port": 8080.9}`), 0644); err != nil {
+	if err := os.WriteFile(tmpfile, []byte(`{"PORT": 8080.9}`), 0644); err != nil {
 		t.Fatalf("write json: %v", err)
 	}
 
@@ -76,7 +76,7 @@ func TestLoad_JSONFloatIntoIntReturnsErrParse(t *testing.T) {
 
 func TestLoad_JSONNegativeIntoUintReturnsErrParse(t *testing.T) {
 	tmpfile := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(tmpfile, []byte(`{"limit": -1}`), 0644); err != nil {
+	if err := os.WriteFile(tmpfile, []byte(`{"LIMIT": -1}`), 0644); err != nil {
 		t.Fatalf("write json: %v", err)
 	}
 

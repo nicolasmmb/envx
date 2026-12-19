@@ -16,8 +16,8 @@ func Env() Provider {
 	return &envProvider{}
 }
 
-func (envProvider) PrefixAware() bool       { return true }
-func (envProvider) skipKeyValidation() bool { return true }
+func (envProvider) PrefixAware() bool                { return true }
+func (envProvider) ignoreUnknownLowercaseKeys() bool { return true }
 
 func (p *envProvider) Values() (map[string]any, error) {
 	values := make(map[string]any)
@@ -178,7 +178,7 @@ func parseDotEnvValue(val string) string {
 
 func flattenMap(prefix string, m map[string]any, out map[string]any) {
 	for k, v := range m {
-		key := toScreamingSnake(k)
+		key := k
 		if prefix != "" {
 			key = prefix + "_" + key
 		}
@@ -187,7 +187,6 @@ func flattenMap(prefix string, m map[string]any, out map[string]any) {
 		case map[string]any:
 			flattenMap(key, val, out)
 		case []any:
-
 			out[key] = val
 		default:
 			out[key] = val
