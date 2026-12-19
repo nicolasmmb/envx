@@ -143,7 +143,7 @@ func TestErrorWrapping_JSONErrorMentionsPath(t *testing.T) {
 	}
 
 	_, err := Load[struct{ Port int }](WithProvider(File(path)))
-	if err == nil || !strings.Contains(err.Error(), path) {
+	if err == nil || !strings.Contains(err.Error(), strconv.Quote(path)) {
 		t.Fatalf("expected error to mention path %q, got %v", path, err)
 	}
 }

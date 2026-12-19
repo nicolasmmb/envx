@@ -27,10 +27,6 @@ func TestEmbeddedRepro_UsesPromotedKeys(t *testing.T) {
 	}
 }
 
-type embeddedBase struct {
-	URL string `envx:"name=URL,required=true"`
-}
-
 func TestEmbedded_WithNameTag(t *testing.T) {
 	type Config struct {
 		ReproDatabase `envx:"name=BASE"`
