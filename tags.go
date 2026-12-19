@@ -1,6 +1,7 @@
 package envx
 
 import (
+	"reflect"
 	"strconv"
 	"strings"
 )
@@ -75,6 +76,20 @@ func parseEnvxTag(raw string) envxTag {
 	}
 
 	return tag
+}
+
+// nestedFieldPath returns the path prefix for a nested field. Anonymous
+// embedded structs promote their fields to the parent path unless the field
+// has an explicit name tag.
+func nestedFieldPath(path string, field reflect.StructField, tag envxTag) string {
+	name := tag.Name
+	if name == "" {
+		if field.Anonymous {
+			return path
+		}
+		name = toScreamingSnake(field.Name)
+	}
+	return path + name + "_"
 }
 
 func parseEnvxBool(val string) (bool, bool) {

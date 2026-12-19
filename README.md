@@ -387,6 +387,8 @@ export DATABASE_URL="postgres://localhost/db"
 export DATABASE_POOL_SIZE="20"
 ```
 
+Embedded (anonymous) structs promote their fields like `encoding/json`. `type Config struct { Database }` reads `URL`, not `DATABASE_URL`. Add a `name` tag on the embedded field to add a prefix.
+
 ---
 
 ## 🔧 Advanced Usage
