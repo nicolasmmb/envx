@@ -454,21 +454,8 @@ func TestLoad_WithProvider(t *testing.T) {
 }
 
 func TestLoad_PrecedenceEnvWinsByDefault(t *testing.T) {
-	dir := t.TempDir()
-	oldwd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("getwd: %v", err)
-	}
-	defer func() {
-		if chErr := os.Chdir(oldwd); chErr != nil {
-			t.Fatalf("restore cwd: %v", chErr)
-		}
-	}()
-	if err := os.Chdir(dir); err != nil {
-		t.Fatalf("chdir: %v", err)
-	}
-
-	if err := os.WriteFile(".env", []byte("PORT=5000\n"), 0644); err != nil {
+	envPath := filepath.Join(t.TempDir(), ".env")
+	if err := os.WriteFile(envPath, []byte("PORT=5000\n"), 0644); err != nil {
 		t.Fatalf("write .env: %v", err)
 	}
 	t.Setenv("PORT", "6000")
@@ -478,6 +465,7 @@ func TestLoad_PrecedenceEnvWinsByDefault(t *testing.T) {
 	}
 
 	cfg, err := Load[Config](
+		WithProvider(FileOptional(envPath)),
 		WithProvider(Map(map[string]string{"PORT": "4000"})),
 	)
 	if err != nil {
@@ -489,21 +477,8 @@ func TestLoad_PrecedenceEnvWinsByDefault(t *testing.T) {
 }
 
 func TestLoad_PrecedenceCustomWins(t *testing.T) {
-	dir := t.TempDir()
-	oldwd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("getwd: %v", err)
-	}
-	defer func() {
-		if chErr := os.Chdir(oldwd); chErr != nil {
-			t.Fatalf("restore cwd: %v", chErr)
-		}
-	}()
-	if err := os.Chdir(dir); err != nil {
-		t.Fatalf("chdir: %v", err)
-	}
-
-	if err := os.WriteFile(".env", []byte("PORT=5000\n"), 0644); err != nil {
+	envPath := filepath.Join(t.TempDir(), ".env")
+	if err := os.WriteFile(envPath, []byte("PORT=5000\n"), 0644); err != nil {
 		t.Fatalf("write .env: %v", err)
 	}
 	t.Setenv("PORT", "6000")
@@ -514,6 +489,7 @@ func TestLoad_PrecedenceCustomWins(t *testing.T) {
 
 	cfg, err := Load[Config](
 		WithPrecedence(PrecedenceCustomWins),
+		WithProvider(FileOptional(envPath)),
 		WithProvider(Map(map[string]string{"PORT": "4000"})),
 	)
 	if err != nil {
@@ -898,21 +874,8 @@ func (l *testLogger) Printf(format string, args ...any) {
 }
 
 func TestLoad_UsesDotEnvAndEnvOverride(t *testing.T) {
-	dir := t.TempDir()
-	oldwd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("getwd: %v", err)
-	}
-	defer func() {
-		if chErr := os.Chdir(oldwd); chErr != nil {
-			t.Fatalf("restore cwd: %v", chErr)
-		}
-	}()
-	if err := os.Chdir(dir); err != nil {
-		t.Fatalf("chdir: %v", err)
-	}
-
-	if err := os.WriteFile(".env", []byte("PORT=5000\nHOST=dotenv\n"), 0644); err != nil {
+	envPath := filepath.Join(t.TempDir(), ".env")
+	if err := os.WriteFile(envPath, []byte("PORT=5000\nHOST=dotenv\n"), 0644); err != nil {
 		t.Fatalf("write .env: %v", err)
 	}
 	t.Setenv("PORT", "6000")
@@ -922,7 +885,7 @@ func TestLoad_UsesDotEnvAndEnvOverride(t *testing.T) {
 		Host string `envx:"name=HOST,default=default"`
 	}
 
-	cfg, err := Load[Config]()
+	cfg, err := Load[Config](WithProvider(FileOptional(envPath)))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -935,21 +898,8 @@ func TestLoad_UsesDotEnvAndEnvOverride(t *testing.T) {
 }
 
 func TestMustLoad_UsesDotEnv(t *testing.T) {
-	dir := t.TempDir()
-	oldwd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("getwd: %v", err)
-	}
-	defer func() {
-		if chErr := os.Chdir(oldwd); chErr != nil {
-			t.Fatalf("restore cwd: %v", chErr)
-		}
-	}()
-	if err := os.Chdir(dir); err != nil {
-		t.Fatalf("chdir: %v", err)
-	}
-
-	if err := os.WriteFile(".env", []byte("PORT=5050\n"), 0644); err != nil {
+	envPath := filepath.Join(t.TempDir(), ".env")
+	if err := os.WriteFile(envPath, []byte("PORT=5050\n"), 0644); err != nil {
 		t.Fatalf("write .env: %v", err)
 	}
 
@@ -957,7 +907,7 @@ func TestMustLoad_UsesDotEnv(t *testing.T) {
 		Port int `envx:"name=PORT,default=7000"`
 	}
 
-	cfg := MustLoad[Config]()
+	cfg := MustLoad[Config](WithProvider(FileOptional(envPath)))
 	if cfg.Port != 5050 {
 		t.Fatalf("expected port from dotenv, got %d", cfg.Port)
 	}

@@ -27,30 +27,10 @@ func (functionalMode) EnumValues() []string {
 	}
 }
 
-func chdirTemp(t *testing.T) string {
-	t.Helper()
-
-	dir := t.TempDir()
-	oldwd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("getwd: %v", err)
-	}
-	if err := os.Chdir(dir); err != nil {
-		t.Fatalf("chdir temp: %v", err)
-	}
-	t.Cleanup(func() {
-		if chErr := os.Chdir(oldwd); chErr != nil {
-			t.Fatalf("restore cwd: %v", chErr)
-		}
-	})
-	return dir
-}
-
 func TestFunctionalLoad_DefaultStack(t *testing.T) {
-	chdirTemp(t)
-
+	envPath := filepath.Join(t.TempDir(), ".env")
 	content := "PORT=5000\nAPP_NAME=dotenv-app\nFEATURES=metrics,tracing\nTIMEOUT=45s\nDB_URL=postgres://dotenv/service\nMODE=staging\n"
-	if err := os.WriteFile(".env", []byte(content), 0644); err != nil {
+	if err := os.WriteFile(envPath, []byte(content), 0644); err != nil {
 		t.Fatalf("write .env: %v", err)
 	}
 
@@ -67,6 +47,7 @@ func TestFunctionalLoad_DefaultStack(t *testing.T) {
 	}
 
 	cfg, err := envx.Load[Config](
+		envx.WithProvider(envx.FileOptional(envPath)),
 		envx.WithValidator(func(cfg *Config) error {
 			if cfg.Port < 1024 {
 				return errors.New("port must be >= 1024")
@@ -102,9 +83,8 @@ func TestFunctionalLoad_DefaultStack(t *testing.T) {
 }
 
 func TestFunctionalLoad_PrecedenceModes(t *testing.T) {
-	chdirTemp(t)
-
-	if err := os.WriteFile(".env", []byte("PORT=5000\n"), 0644); err != nil {
+	envPath := filepath.Join(t.TempDir(), ".env")
+	if err := os.WriteFile(envPath, []byte("PORT=5000\n"), 0644); err != nil {
 		t.Fatalf("write .env: %v", err)
 	}
 	t.Setenv("PORT", "6000")
@@ -114,6 +94,7 @@ func TestFunctionalLoad_PrecedenceModes(t *testing.T) {
 	}
 
 	cfgEnvWins, err := envx.Load[Config](
+		envx.WithProvider(envx.FileOptional(envPath)),
 		envx.WithProvider(envx.Map(map[string]string{"PORT": "4000"})),
 	)
 	if err != nil {
@@ -125,6 +106,7 @@ func TestFunctionalLoad_PrecedenceModes(t *testing.T) {
 
 	cfgCustomWins, err := envx.Load[Config](
 		envx.WithPrecedence(envx.PrecedenceCustomWins),
+		envx.WithProvider(envx.FileOptional(envPath)),
 		envx.WithProvider(envx.Map(map[string]string{"PORT": "4000"})),
 	)
 	if err != nil {
