@@ -29,74 +29,66 @@ func parse(cfg any, values map[string]any, prefix string, logger Logger) error {
 }
 
 func parseStruct(v reflect.Value, t reflect.Type, path string, values map[string]any, prefix string, logger Logger) error {
+	plan, err := planForPath(t, path)
+	if err != nil {
+		return err
+	}
+	return parsePlan(v, plan, values, prefix, logger)
+}
+
+func parsePlan(v reflect.Value, plan *structPlan, values map[string]any, prefix string, logger Logger) error {
 	var errs []error
 
-	for i := 0; i < t.NumField(); i++ {
-		field := t.Field(i)
-		fv := v.Field(i)
-
+	for _, fp := range plan.fields {
+		fv := v.Field(fp.index)
 		if !fv.CanSet() {
 			continue
 		}
 
-		tag := parseEnvxTag(field.Tag.Get("envx"))
-		if tag.Skip {
-			continue
-		}
-		if tag.Name != "" && !isScreamingSnake(tag.Name) {
-			errs = append(errs, &Error{Field: field.Name, Err: fmt.Errorf("%w: name %q must be SCREAMING_SNAKE_CASE", ErrInvalidTag, tag.Name)})
-			continue
-		}
+		switch fp.kind {
+		case planNested:
+			errs = appendError(errs, parsePlan(fv, fp.plan, values, prefix, logger))
 
-		if isNestedStruct(field.Type) {
-			nestedPath := nestedFieldPath(path, field, tag)
-			errs = appendError(errs, parseStruct(fv, field.Type, nestedPath, values, prefix, logger))
-			continue
-		}
-		if isNestedStructPointer(field.Type) {
-			nestedPath := nestedFieldPath(path, field, tag)
-
+		case planNestedPointer:
 			if fv.IsNil() {
-				if !nestedHasValues(field.Type.Elem(), nestedPath, prefix, values) {
-					if tag.Required {
-						key := withPrefix(prefix, fieldKey(path, field.Name, tag.Name))
-						errs = append(errs, &Error{Field: key, Err: ErrRequired})
+				if !planHasValues(fp.plan, prefix, values) {
+					if fp.tag.Required {
+						errs = append(errs, &Error{Field: withPrefix(prefix, fp.key), Err: ErrRequired})
 					}
 					continue
 				}
-				fv.Set(reflect.New(field.Type.Elem()))
+				fv.Set(reflect.New(fp.typ.Elem()))
+			}
+			errs = appendError(errs, parsePlan(fv.Elem(), fp.plan, values, prefix, logger))
+
+		default:
+			key := withPrefix(prefix, fp.key)
+
+			val, ok := values[key]
+			if !ok || val == nil {
+				if fp.tag.Required && requiredMissing(key, fv, values) {
+					errs = append(errs, &Error{Field: key, Err: ErrRequired})
+				}
+				continue
 			}
 
-			errs = appendError(errs, parseStruct(fv.Elem(), field.Type.Elem(), nestedPath, values, prefix, logger))
-			continue
-		}
+			if fp.tag.Deprecated {
+				logDeprecatedKey(logger, key)
+			}
 
-		key := withPrefix(prefix, fieldKey(path, field.Name, tag.Name))
+			if err := setField(fv, val); err != nil {
+				errs = append(errs, &Error{Field: key, Err: fmt.Errorf("%w: %w", ErrParse, err)})
+				continue
+			}
 
-		val, ok := values[key]
-		if !ok || val == nil {
-			if tag.Required && requiredMissing(key, fv, values) {
+			if err := validateNativeEnum(key, fv); err != nil {
+				errs = appendError(errs, err)
+				continue
+			}
+
+			if fp.tag.Required && requiredMissing(key, fv, values) {
 				errs = append(errs, &Error{Field: key, Err: ErrRequired})
 			}
-			continue
-		}
-
-		if tag.Deprecated {
-			logDeprecatedKey(logger, key)
-		}
-
-		if err := setField(fv, val); err != nil {
-			errs = append(errs, &Error{Field: key, Err: fmt.Errorf("%w: %w", ErrParse, err)})
-			continue
-		}
-
-		if err := validateNativeEnum(key, fv); err != nil {
-			errs = appendError(errs, err)
-			continue
-		}
-
-		if tag.Required && requiredMissing(key, fv, values) {
-			errs = append(errs, &Error{Field: key, Err: ErrRequired})
 		}
 	}
 	return joinErrors(errs)
@@ -113,44 +105,38 @@ func validateRequiredAgainstValues(cfg any, values map[string]any, prefix string
 }
 
 func checkRequired(v reflect.Value, t reflect.Type, path string, values map[string]any, prefix string) error {
+	plan, err := planForPath(t, path)
+	if err != nil {
+		return err
+	}
+	return checkRequiredPlan(v, plan, values, prefix)
+}
+
+func checkRequiredPlan(v reflect.Value, plan *structPlan, values map[string]any, prefix string) error {
 	var errs []error
 
-	for i := 0; i < t.NumField(); i++ {
-		field := t.Field(i)
-		fv := v.Field(i)
+	for _, fp := range plan.fields {
+		fv := v.Field(fp.index)
 
-		tag := parseEnvxTag(field.Tag.Get("envx"))
-		if tag.Skip {
-			continue
-		}
-		if tag.Name != "" && !isScreamingSnake(tag.Name) {
-			errs = append(errs, &Error{Field: field.Name, Err: fmt.Errorf("%w: name %q must be SCREAMING_SNAKE_CASE", ErrInvalidTag, tag.Name)})
-			continue
-		}
+		switch fp.kind {
+		case planNested:
+			errs = appendError(errs, checkRequiredPlan(fv, fp.plan, values, prefix))
 
-		if isNestedStruct(field.Type) {
-			nestedPath := nestedFieldPath(path, field, tag)
-			errs = appendError(errs, checkRequired(fv, field.Type, nestedPath, values, prefix))
-			continue
-		}
-		if isNestedStructPointer(field.Type) {
+		case planNestedPointer:
 			if fv.IsNil() {
-				if tag.Required {
-					key := withPrefix(prefix, fieldKey(path, field.Name, tag.Name))
-					errs = append(errs, &Error{Field: key, Err: ErrRequired})
+				if fp.tag.Required {
+					errs = append(errs, &Error{Field: withPrefix(prefix, fp.key), Err: ErrRequired})
 				}
 				continue
 			}
+			errs = appendError(errs, checkRequiredPlan(fv.Elem(), fp.plan, values, prefix))
 
-			nestedPath := nestedFieldPath(path, field, tag)
-			errs = appendError(errs, checkRequired(fv.Elem(), field.Type.Elem(), nestedPath, values, prefix))
-			continue
-		}
-
-		if tag.Required {
-			key := withPrefix(prefix, fieldKey(path, field.Name, tag.Name))
-			if requiredMissing(key, fv, values) {
-				errs = append(errs, &Error{Field: key, Err: ErrRequired})
+		default:
+			if fp.tag.Required {
+				key := withPrefix(prefix, fp.key)
+				if requiredMissing(key, fv, values) {
+					errs = append(errs, &Error{Field: key, Err: ErrRequired})
+				}
 			}
 		}
 	}
@@ -489,37 +475,4 @@ func withPrefix(prefix, key string) string {
 		return key
 	}
 	return prefix + "_" + key
-}
-
-// nestedHasValues reports whether values contains a non-nil key for any leaf
-// field of the nested struct type t at path and prefix. It handles embedded
-// structs, where path can be empty.
-func nestedHasValues(t reflect.Type, path, prefix string, values map[string]any) bool {
-	for i := 0; i < t.NumField(); i++ {
-		field := t.Field(i)
-		if field.PkgPath != "" && !field.Anonymous {
-			continue
-		}
-		tag := parseEnvxTag(field.Tag.Get("envx"))
-		if tag.Skip {
-			continue
-		}
-		if isNestedStruct(field.Type) {
-			if nestedHasValues(field.Type, nestedFieldPath(path, field, tag), prefix, values) {
-				return true
-			}
-			continue
-		}
-		if isNestedStructPointer(field.Type) {
-			if nestedHasValues(field.Type.Elem(), nestedFieldPath(path, field, tag), prefix, values) {
-				return true
-			}
-			continue
-		}
-		key := withPrefix(prefix, fieldKey(path, field.Name, tag.Name))
-		if v, ok := values[key]; ok && v != nil {
-			return true
-		}
-	}
-	return false
 }
