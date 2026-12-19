@@ -274,3 +274,39 @@ func TestNativeEnum_EnumValuesTakesPrecedence(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
+
+func TestNativeEnum_RequiredMissingReturnsErrRequired(t *testing.T) {
+	type Config struct {
+		Env nativeEnv `envx:"name=ENVX_ENUM_REQUIRED,required=true"`
+	}
+
+	_, err := Load[Config]()
+	if !errors.Is(err, ErrRequired) {
+		t.Fatalf("expected ErrRequired, got %v", err)
+	}
+}
+
+func TestNativeEnum_ExplicitEmptyValueReturnsErrParse(t *testing.T) {
+	type Config struct {
+		Env nativeEnv `envx:"name=ENVX_ENUM_EMPTY"`
+	}
+
+	_, err := Load[Config](WithProvider(Map(map[string]string{"ENVX_ENUM_EMPTY": ""})))
+	if !errors.Is(err, ErrParse) {
+		t.Fatalf("expected ErrParse for explicit empty enum value, got %v", err)
+	}
+}
+
+func TestNativeEnum_OptionalMissingKeepsZero(t *testing.T) {
+	type Config struct {
+		Env nativeEnv `envx:"name=ENVX_ENUM_OPTIONAL"`
+	}
+
+	cfg, err := Load[Config]()
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if cfg.Env != "" {
+		t.Fatalf("expected zero enum value, got %q", cfg.Env)
+	}
+}
