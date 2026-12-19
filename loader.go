@@ -1,6 +1,7 @@
 package envx
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"os"
 	"reflect"
@@ -239,36 +240,58 @@ func (l *Loader[T]) StartWatching() error {
 	l.watchWG.Add(1)
 	l.isWatching = true
 
-	watcher := newWatchLoop(l, o, os.Stat)
+	watcher := newWatchLoop(l, o, os.ReadFile)
 	go watcher.run(l.stop, &l.watchWG)
 
 	return nil
 }
 
-type statFunc func(string) (os.FileInfo, error)
+type readFileFunc func(string) ([]byte, error)
 
 type watchLoop[T any] struct {
 	loader   *Loader[T]
 	opts     *options
 	path     string
 	interval time.Duration
-	stat     statFunc
+	readFile readFileFunc
+
+	lastHash   [sha256.Size]byte
+	haveHash   bool
+	missing    bool
+	initialErr error
 }
 
-func newWatchLoop[T any](loader *Loader[T], opts *options, stat statFunc) watchLoop[T] {
-	return watchLoop[T]{
+func newWatchLoop[T any](loader *Loader[T], opts *options, readFile readFileFunc) watchLoop[T] {
+	if readFile == nil {
+		readFile = os.ReadFile
+	}
+	w := watchLoop[T]{
 		loader:   loader,
 		opts:     opts,
 		path:     opts.watchPath,
 		interval: opts.watchEvery,
-		stat:     stat,
+		readFile: readFile,
 	}
+
+	// Take the initial signature synchronously so edits made right after
+	// StartWatching returns are not missed.
+	if data, err := w.readFile(w.path); err == nil {
+		w.lastHash = sha256.Sum256(data)
+		w.haveHash = true
+	} else {
+		w.missing = true
+		w.initialErr = err
+	}
+	return w
 }
 
 func (w watchLoop[T]) run(stop <-chan struct{}, wg *sync.WaitGroup) {
 	defer wg.Done()
 
-	lastMod := w.modTime()
+	if w.initialErr != nil {
+		w.reportReadError(w.initialErr)
+	}
+
 	ticker := time.NewTicker(w.interval)
 	defer ticker.Stop()
 
@@ -277,28 +300,36 @@ func (w watchLoop[T]) run(stop <-chan struct{}, wg *sync.WaitGroup) {
 		case <-stop:
 			return
 		case <-ticker.C:
-			info, err := w.stat(w.path)
+			data, err := w.readFile(w.path)
 			if err != nil {
+				if !w.missing {
+					w.missing = true
+					w.reportReadError(err)
+				}
 				continue
 			}
 
-			modTime := info.ModTime()
-			if !modTime.After(lastMod) {
+			sum := sha256.Sum256(data)
+			w.missing = false
+			if w.haveHash && sum == w.lastHash {
 				continue
 			}
 
-			lastMod = modTime
+			w.lastHash = sum
+			w.haveHash = true
 			w.loader.reloadConfig(w.opts)
 		}
 	}
 }
 
-func (w watchLoop[T]) modTime() time.Time {
-	info, err := w.stat(w.path)
-	if err != nil {
-		return time.Time{}
+func (w watchLoop[T]) reportReadError(err error) {
+	wrapped := fmt.Errorf("envx: watch %s: %w", w.path, err)
+	if w.opts.logger != nil {
+		w.opts.logger.Printf("%v\n", wrapped)
 	}
-	return info.ModTime()
+	if w.opts.onReloadError != nil {
+		w.opts.onReloadError(wrapped)
+	}
 }
 
 func (l *Loader[T]) ensureConfigLoaded(o *options) error {
