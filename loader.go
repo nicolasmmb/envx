@@ -223,10 +223,10 @@ func (l *Loader[T]) Version() int64 {
 // It returns ErrWatchNotConfigured without WithWatch and ErrInvalidOption for bad
 // options. Calling StartWatching twice is a no-op.
 func (l *Loader[T]) StartWatching() error {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-
-	if l.isWatching {
+	l.mu.RLock()
+	watching := l.isWatching
+	l.mu.RUnlock()
+	if watching {
 		return nil
 	}
 
@@ -241,6 +241,12 @@ func (l *Loader[T]) StartWatching() error {
 
 	if err := l.ensureConfigLoaded(o); err != nil {
 		return err
+	}
+
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.isWatching {
+		return nil
 	}
 
 	l.stop = make(chan struct{})
@@ -354,15 +360,25 @@ func (w watchLoop[T]) reportReadError(err error) {
 }
 
 func (l *Loader[T]) ensureConfigLoaded(o *options) error {
-	if l.config != nil {
+	l.mu.RLock()
+	loaded := l.config != nil
+	l.mu.RUnlock()
+	if loaded {
 		return nil
 	}
 
-	if _, err := l.loadLocked(); err != nil {
+	_, cfg, err := loadInternal[T](l.opts...)
+	if err != nil {
 		l.logReloadError(o, "watch load failed", err)
 		return err
 	}
 
+	l.mu.Lock()
+	if l.config == nil {
+		l.config = cfg
+		l.version++
+	}
+	l.mu.Unlock()
 	return nil
 }
 
