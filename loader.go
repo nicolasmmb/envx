@@ -19,6 +19,9 @@ func Load[T any](opts ...Option) (*T, error) {
 
 func loadInternal[T any](opts ...Option) (map[string]any, *T, error) {
 	o := prepareOptions[T](opts)
+	if o.optionErr != nil {
+		return nil, nil, o.optionErr
+	}
 
 	values := make(map[string]any)
 	for _, p := range o.providers {
@@ -56,6 +59,7 @@ func loadInternal[T any](opts ...Option) (map[string]any, *T, error) {
 
 func prepareOptions[T any](opts []Option) *options {
 	o := defaultOptions()
+	o.configType = reflect.TypeOf((*T)(nil))
 	for _, opt := range opts {
 		opt(o)
 	}
@@ -231,6 +235,12 @@ func (l *Loader[T]) StartWatching() error {
 	}
 
 	o := prepareOptions[T](l.opts)
+	if o.optionErr != nil {
+		if o.logger != nil {
+			o.logger.Printf("%v\n", o.optionErr)
+		}
+		return o.optionErr
+	}
 
 	if err := validateWatchOptions(o); err != nil {
 		if o.logger != nil {

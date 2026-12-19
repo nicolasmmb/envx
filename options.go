@@ -5,6 +5,7 @@ import (
 	"io"
 	"log/slog"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"time"
 )
@@ -33,6 +34,8 @@ type options struct {
 	watchPath     string
 	watchEvery    time.Duration
 	watchErr      error
+	configType    reflect.Type
+	optionErr     error
 }
 
 // WithProvider adds a custom provider. Providers added later override earlier ones.
@@ -90,12 +93,16 @@ func WithSlog(logger *slog.Logger) Option {
 
 // WithOnReload registers a callback that runs after a reload changes the config.
 //
-// T must match the config type used with Load or NewLoader. A mismatch is
-// ignored after the type assertion; use the same type parameter.
+// T must match the config type used with Load or NewLoader. A mismatch makes
+// Load and StartWatching return ErrInvalidOption.
 // Callbacks run one at a time in reload order. A panic is recovered and
 // reported to the logger and WithOnReloadError.
 func WithOnReload[T any](fn func(old *T, new *T)) Option {
+	expected := reflect.TypeOf((*T)(nil))
 	return func(o *options) {
+		if mismatch := optionTypeMismatch(o, "WithOnReload", expected); mismatch != nil {
+			return
+		}
 		o.onReload = func(old any, new any) {
 			oCfg, ok1 := old.(*T)
 			nCfg, ok2 := new.(*T)
@@ -104,6 +111,17 @@ func WithOnReload[T any](fn func(old *T, new *T)) Option {
 			}
 		}
 	}
+}
+
+func optionTypeMismatch(o *options, optionName string, expected reflect.Type) error {
+	if o.configType == nil || o.configType == expected {
+		return nil
+	}
+	err := fmt.Errorf("%w: %s expects %s, got %s", ErrInvalidOption, optionName, expected, o.configType)
+	if o.optionErr == nil {
+		o.optionErr = err
+	}
+	return err
 }
 
 // WithOnReloadError registers a callback for reload and watcher errors.
@@ -115,10 +133,14 @@ func WithOnReloadError(fn func(error)) Option {
 
 // WithValidator registers a custom validator called after parse succeeds.
 //
-// T must match the config type used with Load or NewLoader. A mismatch
-// returns ErrUnsupportedType during Load.
+// T must match the config type used with Load or NewLoader. A mismatch makes
+// Load and StartWatching return ErrInvalidOption.
 func WithValidator[T any](fn func(*T) error) Option {
+	expected := reflect.TypeOf((*T)(nil))
 	return func(o *options) {
+		if mismatch := optionTypeMismatch(o, "WithValidator", expected); mismatch != nil {
+			return
+		}
 		o.validator = func(cfg any) error {
 			c, ok := cfg.(*T)
 			if !ok {
