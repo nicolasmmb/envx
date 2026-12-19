@@ -221,17 +221,14 @@ func (l *Loader[T]) StartWatching() error {
 
 	o := prepareOptions[T](l.opts)
 
-	if o.watchPath == "" {
-		return nil
-	}
-
-	if err := l.ensureConfigLoaded(o); err != nil {
+	if err := validateWatchOptions(o); err != nil {
+		if o.logger != nil {
+			o.logger.Printf("%v\n", err)
+		}
 		return err
 	}
 
-	if o.watchEvery <= 0 {
-		err := fmt.Errorf("envx: watch interval must be greater than zero")
-		o.logger.Printf("%v\n", err)
+	if err := l.ensureConfigLoaded(o); err != nil {
 		return err
 	}
 
@@ -243,6 +240,19 @@ func (l *Loader[T]) StartWatching() error {
 	watcher := newWatchLoop(l, o, os.ReadFile)
 	go watcher.run(l.stop, &l.watchWG)
 
+	return nil
+}
+
+func validateWatchOptions(o *options) error {
+	if o.watchErr != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidOption, o.watchErr)
+	}
+	if o.watchPath == "" {
+		return fmt.Errorf("%w: use WithWatch", ErrWatchNotConfigured)
+	}
+	if o.watchEvery <= 0 {
+		return fmt.Errorf("%w: watch interval must be greater than zero", ErrInvalidOption)
+	}
 	return nil
 }
 

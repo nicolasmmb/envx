@@ -856,8 +856,8 @@ func TestLoader_StartWatchingInvalidInterval(t *testing.T) {
 	loader := NewLoader[Config](WithWatch(tmpfile, 0), WithProvider(File(tmpfile)))
 	mustLoadForTest(t, loader)
 
-	if err := loader.StartWatching(); err == nil {
-		t.Fatal("expected error for non-positive watch interval")
+	if err := loader.StartWatching(); !errors.Is(err, ErrInvalidOption) {
+		t.Fatalf("expected ErrInvalidOption for non-positive watch interval, got %v", err)
 	}
 
 	if loader.Get().Port != 8080 {
@@ -1051,8 +1051,8 @@ func TestWithLogger(t *testing.T) {
 	)
 	mustLoadForTest(t, loader)
 
-	if err := loader.StartWatching(); err == nil {
-		t.Fatal("expected error for non-positive watch interval")
+	if err := loader.StartWatching(); !errors.Is(err, ErrInvalidOption) {
+		t.Fatalf("expected ErrInvalidOption for non-positive watch interval, got %v", err)
 	}
 	if len(logger.msgs) == 0 {
 		t.Fatal("expected logger to be called")
@@ -1493,8 +1493,8 @@ func TestStartWatchingNoPathAndTwice(t *testing.T) {
 	}
 
 	loader := NewLoader[Config]()
-	if err := loader.StartWatching(); err != nil {
-		t.Fatalf("expected nil for empty watch path, got %v", err)
+	if err := loader.StartWatching(); !errors.Is(err, ErrWatchNotConfigured) {
+		t.Fatalf("expected ErrWatchNotConfigured for empty watch path, got %v", err)
 	}
 
 	tmpfile := filepath.Join(t.TempDir(), "config.json")
