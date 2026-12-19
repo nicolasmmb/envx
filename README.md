@@ -409,7 +409,7 @@ cfg, _ := envx.Load[Config](
 
 ```go
 cfg, _ := envx.Load[Config](                   // Defaults + .env + environment
-    envx.WithProvider(envx.File("config.json")), // optional file
+    envx.WithProvider(envx.FileOptional("config.json")), // optional file
 )
 ```
 
@@ -682,7 +682,7 @@ See `example/full/main.go`:
 ```go
 loader := envx.NewLoader[Config](
     envx.WithPrefix("APP"),                       // strict prefix
-    envx.WithProvider(envx.File("config.json")),                // optional JSON/.env
+    envx.WithProvider(envx.FileOptional("config.json")),        // optional JSON/.env
     envx.WithValidator(func(cfg *Config) error { // type-safe validator
         if cfg.App.Port < 1024 {
             return fmt.Errorf("APP_PORT must be >= 1024")
@@ -760,11 +760,12 @@ Keys are used exactly as written: `Map`, `.env`, and `Env` do not change key cas
 ```go
 envx.Defaults[T]()             // Struct tag defaults
 envx.Env()                     // Environment variables
-envx.File(path)                // JSON or .env file (missing file is treated as empty)
+envx.File(path)                // JSON or .env file (missing file returns ErrProvider)
+envx.FileOptional(path)        // JSON or .env file (missing file is ignored)
 envx.Map(m)                    // String map
 ```
 
-The `.env` parser accepts `KEY=value`, blank lines, `#` comment lines, and single or double quotes around the value. It does not support `export`, inline comments, or escape sequences.
+The `.env` parser accepts `KEY=value`, an optional `export ` prefix, blank lines, `#` comment lines, inline comments after whitespace, and single or double quotes around the value. It does not support escape sequences. A `#` inside a quoted value or joined to a non-space character stays in the value.
 
 ### Loader (Hot Reload)
 

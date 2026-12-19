@@ -54,7 +54,7 @@ func main() {
 	loader := envx.NewLoader[Config](
 		envx.WithLogger(logger),
 		envx.WithPrefix("APP"),
-		envx.WithProvider(envx.File("config.json")), // optional JSON/.env file
+		envx.WithProvider(envx.FileOptional("config.json")), // optional JSON/.env file
 		envx.WithValidator(func(cfg *Config) error {
 			if cfg.App.Port < 1024 {
 				return errors.New("APP_PORT must be >= 1024")
