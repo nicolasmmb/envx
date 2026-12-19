@@ -14,8 +14,11 @@
 //
 // Field names become SCREAMING_SNAKE_CASE keys when name is omitted. Nested
 // structs use the field name as a key prefix. Anonymous embedded structs
-// promote their fields without a prefix unless they have a name tag. A field
-// with a name tag uses the tag value exactly as written.
+// promote their fields without a prefix unless they have a name tag.
+// A name tag must be SCREAMING_SNAKE_CASE; an invalid name fails with
+// ErrInvalidTag. Provider keys from Map, .env, and custom providers must also
+// be SCREAMING_SNAKE_CASE; an invalid key fails with ErrInvalidKey. envx does
+// not change key case.
 //
 // # Supported types
 //

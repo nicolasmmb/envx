@@ -753,7 +753,7 @@ envx.PrecedenceCustomWins
 >
 > 🔁 File watching starts only when WithWatch is set, the interval is greater than zero, and the initial load succeeds. StartWatching returns `ErrWatchNotConfigured` or `ErrInvalidOption`.
 
-Keys are used exactly as written: `Map`, `.env`, and `Env` do not change key case. JSON keys are converted to `SCREAMING_SNAKE_CASE`. Use `envx:"name=..."` with the exact key case when needed.
+Field keys are always `SCREAMING_SNAKE_CASE`. envx does not change key case. A `name` tag must be `SCREAMING_SNAKE_CASE`: `name=port` fails with `ErrInvalidTag`, while `name=PORT` is valid. Provider keys from `Map`, `.env`, and custom providers must also be `SCREAMING_SNAKE_CASE`: `Map{"port": "9000"}` fails with `ErrInvalidKey`. JSON keys are converted to `SCREAMING_SNAKE_CASE`. Environment variables from the OS are matched exactly; unrelated lowercase variables are ignored. Across providers, the later provider wins.
 
 ### Providers
 
