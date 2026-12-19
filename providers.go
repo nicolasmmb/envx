@@ -11,6 +11,7 @@ import (
 
 type envProvider struct{}
 
+// Env returns a provider that reads environment variables.
 func Env() Provider {
 	return &envProvider{}
 }
@@ -33,10 +34,12 @@ type defaultsProvider[T any] struct {
 
 func (p *defaultsProvider[T]) PrefixAware() bool { return true }
 
+// Defaults returns a provider with the default values declared in envx tags.
 func Defaults[T any]() Provider {
 	return DefaultsWithPrefix[T]("")
 }
 
+// DefaultsWithPrefix returns Defaults with keys prefixed by PREFIX_.
 func DefaultsWithPrefix[T any](prefix string) Provider {
 	return &defaultsProvider[T]{prefix: strings.ToUpper(prefix)}
 }
@@ -93,6 +96,8 @@ type fileProvider struct {
 	path string
 }
 
+// File returns a provider that reads a JSON or .env file at path.
+// A missing file is treated as empty.
 func File(path string) Provider {
 	absPath, _ := filepath.Abs(path)
 	return &fileProvider{path: absPath}
@@ -178,6 +183,7 @@ type mapProvider struct {
 	values map[string]string
 }
 
+// Map returns a provider backed by values. Keys are used exactly as provided.
 func Map(values map[string]string) Provider {
 	return &mapProvider{values: values}
 }

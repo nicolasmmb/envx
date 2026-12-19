@@ -1,9 +1,11 @@
 package envx
 
+// Provider is a source of configuration values keyed by variable name.
 type Provider interface {
 	Values() (map[string]any, error)
 }
 
+// Validator is implemented by config types that validate themselves after load.
 type Validator interface {
 	Validate() error
 }

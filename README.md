@@ -737,6 +737,7 @@ envx.WithOnReload(fn)          // Reload callback
 envx.WithOnReloadError(fn)     // Reload error callback
 envx.WithLogger(logger)        // Custom logger (implements Printf)
 envx.WithOutput(w)             // Convenience to log to a writer
+envx.WithSlog(logger)          // Use a *log/slog logger
 ```
 
 ```go
@@ -744,36 +745,49 @@ envx.PrecedenceEnvWins
 envx.PrecedenceCustomWins
 ```
 
-> 🔁 File watching starts only when the initial load succeeds and the interval is greater than zero.
+> 🔇 By default, envx logs nothing. The last call between `WithOutput` and `WithLogger` wins. A nil logger or writer discards logs.
+>
+> 🔁 File watching starts only when WithWatch is set, the interval is greater than zero, and the initial load succeeds. StartWatching returns `ErrWatchNotConfigured` or `ErrInvalidOption`.
+
+Keys are used exactly as written: `Map`, `.env`, and `Env` do not change key case. JSON keys are converted to `SCREAMING_SNAKE_CASE`. Use `envx:"name=..."` with the exact key case when needed.
 
 ### Providers
 
 ```go
 envx.Defaults[T]()             // Struct tag defaults
 envx.Env()                     // Environment variables
-envx.File(path)                // JSON or .env file
+envx.File(path)                // JSON or .env file (missing file is treated as empty)
 envx.Map(m)                    // String map
 ```
+
+The `.env` parser accepts `KEY=value`, blank lines, `#` comment lines, and single or double quotes around the value. It does not support `export`, inline comments, or escape sequences.
 
 ### Loader (Hot Reload)
 
 ```go
 loader := envx.NewLoader[T](opts...)
 loader.Load()          // Load config
-loader.Get()           // Get current config
+loader.Get()           // Get current config (read-only pointer)
 loader.Version()       // Get version number
 loader.StartWatching() // Start file watcher (returns error)
 loader.StopWatching()  // Stop file watcher
 ```
 
+Reload callbacks run one at a time in reload order. Panics in callbacks are recovered and reported to the logger and `WithOnReloadError`. The watcher reloads when the file content changes, including edits with the same modification time. A missing watched file is reported and keeps the last good config.
+
 ### Errors
 
 ```go
-envx.ErrRequired        // Required field empty
-envx.ErrValidation      // Validation failed
-envx.ErrParse           // Parse error
-envx.ErrUnsupportedType // Unsupported type
+envx.ErrRequired           // Required field empty
+envx.ErrValidation         // Validation failed
+envx.ErrParse              // Parse error or invalid enum
+envx.ErrUnsupportedType    // Unsupported type
+envx.ErrProvider           // Provider failed
+envx.ErrWatchNotConfigured // StartWatching called without WithWatch
+envx.ErrInvalidOption      // Invalid option value
 ```
+
+All errors wrap their cause with `%w`, so `errors.Is` and `errors.As` work. `Load` collects every field error: one error returns `*envx.Error`, more than one returns `*envx.MultiError` with `Unwrap() []error`.
 
 ---
 
@@ -794,8 +808,10 @@ release. Breaking changes (`feat!:`) require a new major version and a `/v2`
 module path, so the automation never bumps the major on its own.
 
 ```go
-fmt.Println(envx.Version) // "1.0.0"
+fmt.Println(envx.BuildVersion()) // module version embedded in the binary
 ```
+
+`envx.Version` is kept for compatibility and is deprecated. Use `envx.BuildVersion()`. It returns `"devel"` for local builds and `"unknown"` when build info is unavailable.
 
 ---
 

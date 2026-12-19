@@ -7,24 +7,34 @@ import (
 )
 
 var (
-	ErrRequired           = errors.New("required field is empty")
-	ErrValidation         = errors.New("validation failed")
-	ErrUnsupportedType    = errors.New("unsupported type")
-	ErrParse              = errors.New("parse error")
-	ErrProvider           = errors.New("provider error")
+	// ErrRequired means a required field has no value.
+	ErrRequired = errors.New("required field is empty")
+	// ErrValidation means a custom or type validator rejected the config.
+	ErrValidation = errors.New("validation failed")
+	// ErrUnsupportedType means the config, field, or validator type is not supported.
+	ErrUnsupportedType = errors.New("unsupported type")
+	// ErrParse means a value could not be converted or failed enum validation.
+	ErrParse = errors.New("parse error")
+	// ErrProvider means a provider failed to return values.
+	ErrProvider = errors.New("provider error")
+	// ErrWatchNotConfigured means StartWatching was called without WithWatch.
 	ErrWatchNotConfigured = errors.New("watch not configured")
-	ErrInvalidOption      = errors.New("invalid option")
+	// ErrInvalidOption means an option received an invalid value.
+	ErrInvalidOption = errors.New("invalid option")
 )
 
+// Error describes a problem on one config field.
 type Error struct {
 	Field string
 	Err   error
 }
 
+// Error returns the field name and the wrapped cause.
 func (e *Error) Error() string {
 	return fmt.Sprintf("envx: %s: %v", e.Field, e.Err)
 }
 
+// Unwrap returns the underlying error.
 func (e *Error) Unwrap() error { return e.Err }
 
 // MultiError collects more than one configuration error.

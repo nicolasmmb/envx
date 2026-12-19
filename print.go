@@ -10,10 +10,12 @@ import (
 
 var secretMarkers = []string{"SECRET", "PASSWORD", "TOKEN", "KEY"}
 
+// Print writes cfg to stdout with secret values masked.
 func Print[T any](cfg *T) {
 	PrintTo(os.Stdout, cfg)
 }
 
+// PrintTo writes cfg to w with secret values masked. A nil w writes to stdout.
 func PrintTo[T any](w io.Writer, cfg *T) {
 	if w == nil {
 		w = os.Stdout
