@@ -9,7 +9,7 @@ import "runtime/debug"
 //
 // Deprecated: use BuildVersion, which reads the version embedded in the
 // binary by the Go toolchain.
-const Version = "1.2.5"
+const Version = "1.2.6"
 
 var readBuildInfo = debug.ReadBuildInfo
 
