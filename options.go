@@ -3,7 +3,7 @@ package envx
 import (
 	"fmt"
 	"io"
-	"os"
+	"log/slog"
 	"path/filepath"
 	"strings"
 	"time"
@@ -49,15 +49,35 @@ func WithPrecedence(mode PrecedenceMode) Option {
 	}
 }
 
+// WithOutput sends package logs to w. A nil writer discards all logs.
+// The last call between WithOutput and WithLogger wins.
 func WithOutput(w io.Writer) Option {
 	return func(o *options) {
 		o.logger = newWriterLogger(w)
 	}
 }
 
+// WithLogger sets the package logger. A nil logger discards all logs.
+// The last call between WithOutput and WithLogger wins.
 func WithLogger(logger Logger) Option {
 	return func(o *options) {
+		if logger == nil {
+			o.logger = noopLogger{}
+			return
+		}
 		o.logger = logger
+	}
+}
+
+// WithSlog sends package logs to the given slog logger.
+// A nil logger discards all logs.
+func WithSlog(logger *slog.Logger) Option {
+	return func(o *options) {
+		if logger == nil {
+			o.logger = noopLogger{}
+			return
+		}
+		o.logger = slogAdapter{logger: logger}
 	}
 }
 
@@ -102,7 +122,7 @@ func WithWatch(path string, interval time.Duration) Option {
 
 func defaultOptions() *options {
 	return &options{
-		logger:     newWriterLogger(os.Stdout),
+		logger:     noopLogger{},
 		precedence: PrecedenceEnvWins,
 	}
 }

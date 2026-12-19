@@ -3,13 +3,18 @@ package envx
 import (
 	"fmt"
 	"io"
-	"os"
+	"log/slog"
+	"strings"
 )
 
 // Logger defines minimal logging used inside the package.
 type Logger interface {
 	Printf(format string, args ...any)
 }
+
+type noopLogger struct{}
+
+func (noopLogger) Printf(string, ...any) {}
 
 type writerLogger struct {
 	w io.Writer
@@ -21,7 +26,16 @@ func (l writerLogger) Printf(format string, args ...any) {
 
 func newWriterLogger(w io.Writer) Logger {
 	if w == nil {
-		w = os.Stdout
+		return noopLogger{}
 	}
 	return writerLogger{w: w}
+}
+
+type slogAdapter struct {
+	logger *slog.Logger
+}
+
+func (l slogAdapter) Printf(format string, args ...any) {
+	msg := strings.TrimRight(fmt.Sprintf(format, args...), "\n")
+	l.logger.Info(msg)
 }

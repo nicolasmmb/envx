@@ -64,7 +64,7 @@ func prepareOptions[T any](opts []Option) *options {
 
 func finalizeOptions[T any](o *options) {
 	if o.logger == nil {
-		o.logger = newWriterLogger(os.Stdout)
+		o.logger = noopLogger{}
 	}
 
 	customProviders := o.providers
