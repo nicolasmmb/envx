@@ -230,6 +230,8 @@ its values through one of these contracts:
 | `IsValid() bool` | Any underlying kind, especially integer enums | Calls `IsValid` after parsing |
 | `encoding.TextUnmarshaler` | Generated enums or custom parsing | Decodes through `UnmarshalText`; the method rejects invalid values |
 
+A field with no value keeps the zero value and skips enum validation. Use `required=true` when a value must be present. An explicit empty string is validated and fails with `ErrParse` unless the enum accepts `""`.
+
 #### Option 1: `EnumValues` (recommended for string enums)
 
 ```go
