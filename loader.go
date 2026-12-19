@@ -68,7 +68,7 @@ func finalizeOptions[T any](o *options) {
 	customProviders := o.providers
 	baseProviders := []Provider{
 		DefaultsWithPrefix[T](o.prefix),
-		File(".env"),
+		FileOptional(".env"),
 	}
 	if o.precedence == PrecedenceCustomWins {
 		o.providers = append(baseProviders, Env())

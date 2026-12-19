@@ -89,23 +89,34 @@ func extractDefaults(t reflect.Type, path string) map[string]string {
 }
 
 type fileProvider struct {
-	path string
+	path     string
+	optional bool
 }
 
 // File returns a provider that reads a JSON or .env file at path.
-// A missing file is treated as empty.
+// A missing file returns an error that wraps ErrProvider.
 func File(path string) Provider {
+	return newFileProvider(path, false)
+}
+
+// FileOptional returns a provider that reads a JSON or .env file at path.
+// A missing file is treated as empty.
+func FileOptional(path string) Provider {
+	return newFileProvider(path, true)
+}
+
+func newFileProvider(path string, optional bool) Provider {
 	absPath, _ := filepath.Abs(path)
-	return &fileProvider{path: absPath}
+	return &fileProvider{path: absPath, optional: optional}
 }
 
 func (p *fileProvider) Values() (map[string]any, error) {
 	data, err := os.ReadFile(p.path)
-	if err != nil && os.IsNotExist(err) {
-		return nil, nil
-	}
 	if err != nil {
-		return nil, err
+		if p.optional && os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("%w: read config file %q: %w", ErrProvider, p.path, err)
 	}
 
 	ext := strings.ToLower(filepath.Ext(p.path))
@@ -138,22 +149,50 @@ func parseDotEnv(data []byte) map[string]string {
 			continue
 		}
 
+		line = trimDotEnvExport(line)
+
 		idx := strings.Index(line, "=")
 		if idx == -1 {
 			continue
 		}
 
 		key := strings.TrimSpace(line[:idx])
+		if key == "" {
+			continue
+		}
 		val := strings.TrimSpace(line[idx+1:])
 
-		if len(val) >= 2 && ((strings.HasPrefix(val, "\"") && strings.HasSuffix(val, "\"")) ||
-			(strings.HasPrefix(val, "'") && strings.HasSuffix(val, "'"))) {
-			val = val[1 : len(val)-1]
-		}
-
-		values[key] = val
+		values[key] = parseDotEnvValue(val)
 	}
 	return values
+}
+
+func trimDotEnvExport(line string) string {
+	const prefix = "export"
+	if !strings.HasPrefix(line, prefix) || len(line) <= len(prefix) {
+		return line
+	}
+	if line[len(prefix)] != ' ' && line[len(prefix)] != '\t' {
+		return line
+	}
+	return strings.TrimSpace(line[len(prefix):])
+}
+
+func parseDotEnvValue(val string) string {
+	if len(val) > 0 && (val[0] == '"' || val[0] == '\'') {
+		quote := val[0]
+		if end := strings.IndexByte(val[1:], quote); end >= 0 {
+			return val[1 : 1+end]
+		}
+		return val
+	}
+
+	for i := 0; i < len(val); i++ {
+		if val[i] == '#' && (i == 0 || val[i-1] == ' ' || val[i-1] == '\t') {
+			return strings.TrimSpace(val[:i])
+		}
+	}
+	return val
 }
 
 func flattenMap(prefix string, m map[string]any, out map[string]any) {

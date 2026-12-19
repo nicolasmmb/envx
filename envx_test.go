@@ -1330,8 +1330,12 @@ func TestMoreCoverageBranches(t *testing.T) {
 	}
 
 	missing := File(filepath.Join(t.TempDir(), "missing.json"))
-	if vals, err := missing.Values(); err != nil || vals != nil {
-		t.Fatalf("expected missing file to return nil, got vals=%v err=%v", vals, err)
+	if _, err := missing.Values(); !errors.Is(err, ErrProvider) {
+		t.Fatalf("expected missing File to return ErrProvider, got %v", err)
+	}
+	optional := FileOptional(filepath.Join(t.TempDir(), "missing.json"))
+	if vals, err := optional.Values(); err != nil || vals != nil {
+		t.Fatalf("expected optional missing file to return nil, got vals=%v err=%v", vals, err)
 	}
 
 	dotenv := File(filepath.Join(t.TempDir(), ".env"))
