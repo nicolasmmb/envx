@@ -1210,8 +1210,11 @@ func TestMoreCoverageBranches(t *testing.T) {
 	if err := setFloatValue(reflect.ValueOf(&f).Elem(), "bad"); err == nil {
 		t.Fatal("expected setFloatValue parse error")
 	}
-	if err := setFloatValue(reflect.ValueOf(&f).Elem(), 1); err == nil {
-		t.Fatal("expected setFloatValue default error")
+	if err := setFloatValue(reflect.ValueOf(&f).Elem(), 1); err != nil {
+		t.Fatalf("setFloatValue int: %v", err)
+	}
+	if f != 1 {
+		t.Fatalf("expected float 1 after int conversion, got %v", f)
 	}
 
 	var d time.Duration

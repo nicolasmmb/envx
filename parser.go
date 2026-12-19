@@ -281,25 +281,30 @@ func setDuration(fv reflect.Value, val any) error {
 	return nil
 }
 
+const (
+	maxInt64AsFloat  = 9223372036854775808.0  // 2^63
+	maxUint64AsFloat = 18446744073709551616.0 // 2^64
+)
+
+// numericValue returns the reflect.Value when val holds a numeric kind.
+func numericValue(val any) (reflect.Value, bool) {
+	if val == nil {
+		return reflect.Value{}, false
+	}
+	rv := reflect.ValueOf(val)
+	switch rv.Kind() {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
+		reflect.Float32, reflect.Float64:
+		return rv, true
+	default:
+		return reflect.Value{}, false
+	}
+}
+
 func setIntValue(fv reflect.Value, val any) error {
-	switch v := val.(type) {
-	case float64:
-		if math.IsNaN(v) || math.IsInf(v, 0) || math.Trunc(v) != v {
-			return fmt.Errorf("invalid int value: %v", val)
-		}
-		n := int64(v)
-		if fv.OverflowInt(n) {
-			return fmt.Errorf("invalid int value: %v", val)
-		}
-		fv.SetInt(n)
-	case int, int8, int16, int32, int64:
-		n := reflect.ValueOf(v).Int()
-		if fv.OverflowInt(n) {
-			return fmt.Errorf("invalid int value: %v", val)
-		}
-		fv.SetInt(n)
-	case string:
-		n, err := strconv.ParseInt(v, 10, 64)
+	if s, ok := val.(string); ok {
+		n, err := strconv.ParseInt(s, 10, 64)
 		if err != nil {
 			return err
 		}
@@ -307,31 +312,42 @@ func setIntValue(fv reflect.Value, val any) error {
 			return fmt.Errorf("invalid int value: %v", val)
 		}
 		fv.SetInt(n)
-	default:
+		return nil
+	}
+
+	rv, ok := numericValue(val)
+	if !ok {
 		return fmt.Errorf("invalid int value: %v", val)
 	}
+
+	var n int64
+	switch rv.Kind() {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		n = rv.Int()
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		u := rv.Uint()
+		if u > math.MaxInt64 {
+			return fmt.Errorf("invalid int value: %v", val)
+		}
+		n = int64(u)
+	default: // floats
+		f := rv.Float()
+		if math.IsNaN(f) || math.IsInf(f, 0) || math.Trunc(f) != f || f < math.MinInt64 || f >= maxInt64AsFloat {
+			return fmt.Errorf("invalid int value: %v", val)
+		}
+		n = int64(f)
+	}
+
+	if fv.OverflowInt(n) {
+		return fmt.Errorf("invalid int value: %v", val)
+	}
+	fv.SetInt(n)
 	return nil
 }
 
 func setUintValue(fv reflect.Value, val any) error {
-	switch v := val.(type) {
-	case float64:
-		if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || math.Trunc(v) != v {
-			return fmt.Errorf("invalid uint value: %v", val)
-		}
-		n := uint64(v)
-		if float64(n) != v || fv.OverflowUint(n) {
-			return fmt.Errorf("invalid uint value: %v", val)
-		}
-		fv.SetUint(n)
-	case uint, uint8, uint16, uint32, uint64:
-		n := reflect.ValueOf(v).Uint()
-		if fv.OverflowUint(n) {
-			return fmt.Errorf("invalid uint value: %v", val)
-		}
-		fv.SetUint(n)
-	case string:
-		n, err := strconv.ParseUint(v, 10, 64)
+	if s, ok := val.(string); ok {
+		n, err := strconv.ParseUint(s, 10, 64)
 		if err != nil {
 			return err
 		}
@@ -339,25 +355,77 @@ func setUintValue(fv reflect.Value, val any) error {
 			return fmt.Errorf("invalid uint value: %v", val)
 		}
 		fv.SetUint(n)
-	default:
+		return nil
+	}
+
+	rv, ok := numericValue(val)
+	if !ok {
 		return fmt.Errorf("invalid uint value: %v", val)
 	}
+
+	var n uint64
+	switch rv.Kind() {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		i := rv.Int()
+		if i < 0 {
+			return fmt.Errorf("invalid uint value: %v", val)
+		}
+		n = uint64(i)
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		n = rv.Uint()
+	default: // floats
+		f := rv.Float()
+		if math.IsNaN(f) || math.IsInf(f, 0) || math.Trunc(f) != f || f < 0 || f >= maxUint64AsFloat {
+			return fmt.Errorf("invalid uint value: %v", val)
+		}
+		n = uint64(f)
+	}
+
+	if fv.OverflowUint(n) {
+		return fmt.Errorf("invalid uint value: %v", val)
+	}
+	fv.SetUint(n)
 	return nil
 }
 
 func setFloatValue(fv reflect.Value, val any) error {
-	switch v := val.(type) {
-	case float64:
-		fv.SetFloat(v)
-	case string:
-		n, err := strconv.ParseFloat(v, 64)
+	if s, ok := val.(string); ok {
+		f, err := strconv.ParseFloat(s, 64)
 		if err != nil {
 			return err
 		}
-		fv.SetFloat(n)
-	default:
+		if math.IsNaN(f) || math.IsInf(f, 0) {
+			return fmt.Errorf("invalid float value: %v", val)
+		}
+		if fv.OverflowFloat(f) {
+			return fmt.Errorf("invalid float value: %v", val)
+		}
+		fv.SetFloat(f)
+		return nil
+	}
+
+	rv, ok := numericValue(val)
+	if !ok {
 		return fmt.Errorf("invalid float value: %v", val)
 	}
+
+	var f float64
+	switch rv.Kind() {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		f = float64(rv.Int())
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		f = float64(rv.Uint())
+	default:
+		f = rv.Float()
+	}
+
+	if math.IsNaN(f) || math.IsInf(f, 0) {
+		return fmt.Errorf("invalid float value: %v", val)
+	}
+	if fv.OverflowFloat(f) {
+		return fmt.Errorf("invalid float value: %v", val)
+	}
+	fv.SetFloat(f)
 	return nil
 }
 
