@@ -29,6 +29,8 @@ func parse(cfg any, values map[string]any, prefix string, logger Logger) error {
 }
 
 func parseStruct(v reflect.Value, t reflect.Type, path string, values map[string]any, prefix string, logger Logger) error {
+	var errs []error
+
 	for i := 0; i < t.NumField(); i++ {
 		field := t.Field(i)
 		fv := v.Field(i)
@@ -48,9 +50,7 @@ func parseStruct(v reflect.Value, t reflect.Type, path string, values map[string
 				nestedName = tag.Name
 			}
 			nestedPath := path + nestedName + "_"
-			if err := parseStruct(fv, field.Type, nestedPath, values, prefix, logger); err != nil {
-				return err
-			}
+			errs = appendError(errs, parseStruct(fv, field.Type, nestedPath, values, prefix, logger))
 			continue
 		}
 		if isNestedStructPointer(field.Type) {
@@ -63,14 +63,16 @@ func parseStruct(v reflect.Value, t reflect.Type, path string, values map[string
 
 			if fv.IsNil() {
 				if !hasAnyKeyWithPrefix(values, nestedKeyPrefix) {
+					if tag.Required {
+						key := withPrefix(prefix, fieldKey(path, field.Name, tag.Name))
+						errs = append(errs, &Error{Field: key, Err: ErrRequired})
+					}
 					continue
 				}
 				fv.Set(reflect.New(field.Type.Elem()))
 			}
 
-			if err := parseStruct(fv.Elem(), field.Type.Elem(), nestedPath, values, prefix, logger); err != nil {
-				return err
-			}
+			errs = appendError(errs, parseStruct(fv.Elem(), field.Type.Elem(), nestedPath, values, prefix, logger))
 			continue
 		}
 
@@ -78,6 +80,9 @@ func parseStruct(v reflect.Value, t reflect.Type, path string, values map[string
 
 		val, ok := values[key]
 		if !ok || val == nil {
+			if tag.Required && requiredMissing(key, fv, values) {
+				errs = append(errs, &Error{Field: key, Err: ErrRequired})
+			}
 			continue
 		}
 
@@ -86,14 +91,20 @@ func parseStruct(v reflect.Value, t reflect.Type, path string, values map[string
 		}
 
 		if err := setField(fv, val); err != nil {
-			return &Error{Field: key, Err: fmt.Errorf("%w: %w", ErrParse, err)}
+			errs = append(errs, &Error{Field: key, Err: fmt.Errorf("%w: %w", ErrParse, err)})
+			continue
 		}
 
 		if err := validateNativeEnum(key, fv); err != nil {
-			return err
+			errs = appendError(errs, err)
+			continue
+		}
+
+		if tag.Required && requiredMissing(key, fv, values) {
+			errs = append(errs, &Error{Field: key, Err: ErrRequired})
 		}
 	}
-	return nil
+	return joinErrors(errs)
 }
 
 func validateRequired(cfg any) error {
@@ -107,6 +118,8 @@ func validateRequiredAgainstValues(cfg any, values map[string]any, prefix string
 }
 
 func checkRequired(v reflect.Value, t reflect.Type, path string, values map[string]any, prefix string) error {
+	var errs []error
+
 	for i := 0; i < t.NumField(); i++ {
 		field := t.Field(i)
 		fv := v.Field(i)
@@ -122,16 +135,14 @@ func checkRequired(v reflect.Value, t reflect.Type, path string, values map[stri
 				nestedName = tag.Name
 			}
 			nestedPath := path + nestedName + "_"
-			if err := checkRequired(fv, field.Type, nestedPath, values, prefix); err != nil {
-				return err
-			}
+			errs = appendError(errs, checkRequired(fv, field.Type, nestedPath, values, prefix))
 			continue
 		}
 		if isNestedStructPointer(field.Type) {
 			if fv.IsNil() {
 				if tag.Required {
 					key := withPrefix(prefix, fieldKey(path, field.Name, tag.Name))
-					return &Error{Field: key, Err: ErrRequired}
+					errs = append(errs, &Error{Field: key, Err: ErrRequired})
 				}
 				continue
 			}
@@ -141,21 +152,18 @@ func checkRequired(v reflect.Value, t reflect.Type, path string, values map[stri
 				nestedName = tag.Name
 			}
 			nestedPath := path + nestedName + "_"
-			if err := checkRequired(fv.Elem(), field.Type.Elem(), nestedPath, values, prefix); err != nil {
-				return err
-			}
+			errs = appendError(errs, checkRequired(fv.Elem(), field.Type.Elem(), nestedPath, values, prefix))
 			continue
 		}
 
 		if tag.Required {
 			key := withPrefix(prefix, fieldKey(path, field.Name, tag.Name))
 			if requiredMissing(key, fv, values) {
-				return &Error{Field: key, Err: ErrRequired}
+				errs = append(errs, &Error{Field: key, Err: ErrRequired})
 			}
 		}
-
 	}
-	return nil
+	return joinErrors(errs)
 }
 
 func requiredMissing(key string, fv reflect.Value, values map[string]any) bool {
