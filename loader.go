@@ -21,7 +21,7 @@ func loadInternal[T any](opts ...Option) (map[string]any, *T, error) {
 	for _, p := range o.providers {
 		v, err := p.Values()
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, fmt.Errorf("%w: provider %T: %w", ErrProvider, p, err)
 		}
 		pa, ok := p.(prefixAware)
 		if o.prefix != "" && (!ok || !pa.PrefixAware()) {
@@ -134,7 +134,7 @@ func wrapValidationError(err error) error {
 	if err == nil {
 		return nil
 	}
-	return &Error{Field: "config", Err: fmt.Errorf("%w: %v", ErrValidation, err)}
+	return &Error{Field: "config", Err: fmt.Errorf("%w: %w", ErrValidation, err)}
 }
 
 func MustLoad[T any](opts ...Option) *T {
