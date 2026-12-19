@@ -28,6 +28,7 @@ type options struct {
 	validator     func(any) error
 	watchPath     string
 	watchEvery    time.Duration
+	watchErr      error
 }
 
 func WithProvider(p Provider) Option {
@@ -92,8 +93,10 @@ func WithValidator[T any](fn func(*T) error) Option {
 
 func WithWatch(path string, interval time.Duration) Option {
 	return func(o *options) {
-		o.watchPath, _ = filepath.Abs(path)
+		abs, err := filepath.Abs(path)
+		o.watchPath = abs
 		o.watchEvery = interval
+		o.watchErr = err
 	}
 }
 
