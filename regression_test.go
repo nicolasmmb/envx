@@ -10,9 +10,7 @@ import (
 	"github.com/nicolasmmb/envx"
 )
 
-// Regression tests for previously observed issues.
-
-func TestIssueFixed_RequiredBoolFalseIsAccepted(t *testing.T) {
+func TestLoad_RequiredBoolFalseIsAccepted(t *testing.T) {
 	type Config struct {
 		Enabled bool `envx:"name=ENABLED,required=true"`
 	}
@@ -27,7 +25,7 @@ func TestIssueFixed_RequiredBoolFalseIsAccepted(t *testing.T) {
 	}
 }
 
-func TestIssueFixed_RequiredIntZeroIsAccepted(t *testing.T) {
+func TestLoad_RequiredIntZeroIsAccepted(t *testing.T) {
 	type Config struct {
 		Count int `envx:"name=COUNT,required=true"`
 	}
@@ -42,7 +40,7 @@ func TestIssueFixed_RequiredIntZeroIsAccepted(t *testing.T) {
 	}
 }
 
-func TestIssueFixed_PrintNilDoesNotPanic(t *testing.T) {
+func TestPrint_NilConfigDoesNotPanic(t *testing.T) {
 	type Config struct {
 		Port int
 	}
@@ -57,7 +55,7 @@ func TestIssueFixed_PrintNilDoesNotPanic(t *testing.T) {
 	envx.Print(cfg)
 }
 
-func TestIssueFixed_FloatJSONForIntReturnsParseError(t *testing.T) {
+func TestLoad_JSONFloatIntoIntReturnsErrParse(t *testing.T) {
 	tmpfile := filepath.Join(t.TempDir(), "config.json")
 	if err := os.WriteFile(tmpfile, []byte(`{"port": 8080.9}`), 0644); err != nil {
 		t.Fatalf("write json: %v", err)
@@ -76,7 +74,7 @@ func TestIssueFixed_FloatJSONForIntReturnsParseError(t *testing.T) {
 	}
 }
 
-func TestIssueFixed_NegativeJSONForUintReturnsParseError(t *testing.T) {
+func TestLoad_JSONNegativeIntoUintReturnsErrParse(t *testing.T) {
 	tmpfile := filepath.Join(t.TempDir(), "config.json")
 	if err := os.WriteFile(tmpfile, []byte(`{"limit": -1}`), 0644); err != nil {
 		t.Fatalf("write json: %v", err)
@@ -95,7 +93,7 @@ func TestIssueFixed_NegativeJSONForUintReturnsParseError(t *testing.T) {
 	}
 }
 
-func TestIssueFixed_NestedNamePatternFromDocsWorks(t *testing.T) {
+func TestLoad_NestedNameTagFromDocs(t *testing.T) {
 	type Config struct {
 		Database struct {
 			URL string `envx:"name=DATABASE_URL,required=true"`
@@ -112,7 +110,7 @@ func TestIssueFixed_NestedNamePatternFromDocsWorks(t *testing.T) {
 	}
 }
 
-func TestIssueFixed_RequiredErrorWithPrefixIncludesPrefix(t *testing.T) {
+func TestLoad_RequiredErrorIncludesPrefix(t *testing.T) {
 	type Config struct {
 		Port int `envx:"name=PORT,required=true"`
 	}
