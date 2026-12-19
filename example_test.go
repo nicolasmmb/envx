@@ -74,7 +74,7 @@ func ExampleLoader() {
 		fmt.Println(err)
 		return
 	}
-	cfg := loader.Get() // read-only; do not modify
+	cfg := loader.Get() // independent copy
 	fmt.Println(cfg.Port, loader.Version())
 	// Output: 8080 1
 }

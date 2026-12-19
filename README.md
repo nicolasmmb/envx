@@ -767,7 +767,7 @@ The `.env` parser accepts `KEY=value`, blank lines, `#` comment lines, and singl
 ```go
 loader := envx.NewLoader[T](opts...)
 loader.Load()          // Load config
-loader.Get()           // Get current config (read-only pointer)
+loader.Get()           // Get an independent copy of the current config
 loader.Version()       // Get version number
 loader.StartWatching() // Start file watcher (returns error)
 loader.StopWatching()  // Stop file watcher
