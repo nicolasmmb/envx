@@ -86,7 +86,7 @@ func parseStruct(v reflect.Value, t reflect.Type, path string, values map[string
 		}
 
 		if err := setField(fv, val); err != nil {
-			return &Error{Field: key, Err: fmt.Errorf("%w: %v", ErrParse, err)}
+			return &Error{Field: key, Err: fmt.Errorf("%w: %w", ErrParse, err)}
 		}
 
 		if err := validateNativeEnum(key, fv); err != nil {

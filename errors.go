@@ -10,6 +10,7 @@ var (
 	ErrValidation      = errors.New("validation failed")
 	ErrUnsupportedType = errors.New("unsupported type")
 	ErrParse           = errors.New("parse error")
+	ErrProvider        = errors.New("provider error")
 )
 
 type Error struct {

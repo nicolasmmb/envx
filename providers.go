@@ -119,7 +119,7 @@ func (p *fileProvider) Values() (map[string]any, error) {
 
 	var raw map[string]any
 	if err := json.Unmarshal(data, &raw); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: parse config file %q: %w", ErrProvider, p.path, err)
 	}
 
 	values := make(map[string]any)
