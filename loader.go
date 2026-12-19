@@ -82,24 +82,23 @@ func finalizeOptions[T any](o *options) {
 }
 
 func (l *Loader[T]) reloadConfig(o *options) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-
-	oldConfig := l.config
 	_, newConfig, err := loadInternal[T](l.opts...)
-
 	if err != nil {
 		l.logReloadError(o, "reload failed", err)
 		return
 	}
 
+	l.mu.Lock()
+	oldConfig := l.config
 	if reflect.DeepEqual(oldConfig, newConfig) {
+		l.mu.Unlock()
 		return
 	}
-
 	l.config = newConfig
 	l.version++
-	l.triggerOnReload(oldConfig, newConfig)
+	l.mu.Unlock()
+
+	l.triggerOnReload(o, oldConfig, newConfig)
 }
 
 func (l *Loader[T]) logReloadError(o *options, msg string, err error) {
@@ -109,10 +108,24 @@ func (l *Loader[T]) logReloadError(o *options, msg string, err error) {
 	}
 }
 
-func (l *Loader[T]) triggerOnReload(oldConfig, newConfig *T) {
-	if l.onReload != nil {
-		go l.onReload(oldConfig, newConfig)
+func (l *Loader[T]) triggerOnReload(o *options, oldConfig, newConfig *T) {
+	if l.onReload == nil {
+		return
 	}
+
+	defer func() {
+		if r := recover(); r != nil {
+			err := fmt.Errorf("envx: reload callback panic: %v", r)
+			if o.logger != nil {
+				o.logger.Printf("%v\n", err)
+			}
+			if o.onReloadError != nil {
+				o.onReloadError(err)
+			}
+		}
+	}()
+
+	l.onReload(oldConfig, newConfig)
 }
 
 func runOptionValidator[T any](validator func(any) error, cfg *T) error {
