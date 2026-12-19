@@ -45,24 +45,15 @@ func parseStruct(v reflect.Value, t reflect.Type, path string, values map[string
 		}
 
 		if isNestedStruct(field.Type) {
-			nestedName := toScreamingSnake(field.Name)
-			if tag.Name != "" {
-				nestedName = tag.Name
-			}
-			nestedPath := path + nestedName + "_"
+			nestedPath := nestedFieldPath(path, field, tag)
 			errs = appendError(errs, parseStruct(fv, field.Type, nestedPath, values, prefix, logger))
 			continue
 		}
 		if isNestedStructPointer(field.Type) {
-			nestedName := toScreamingSnake(field.Name)
-			if tag.Name != "" {
-				nestedName = tag.Name
-			}
-			nestedPath := path + nestedName + "_"
-			nestedKeyPrefix := withPrefix(prefix, nestedPath)
+			nestedPath := nestedFieldPath(path, field, tag)
 
 			if fv.IsNil() {
-				if !hasAnyKeyWithPrefix(values, nestedKeyPrefix) {
+				if !nestedHasValues(field.Type.Elem(), nestedPath, prefix, values) {
 					if tag.Required {
 						key := withPrefix(prefix, fieldKey(path, field.Name, tag.Name))
 						errs = append(errs, &Error{Field: key, Err: ErrRequired})
@@ -130,11 +121,7 @@ func checkRequired(v reflect.Value, t reflect.Type, path string, values map[stri
 		}
 
 		if isNestedStruct(field.Type) {
-			nestedName := toScreamingSnake(field.Name)
-			if tag.Name != "" {
-				nestedName = tag.Name
-			}
-			nestedPath := path + nestedName + "_"
+			nestedPath := nestedFieldPath(path, field, tag)
 			errs = appendError(errs, checkRequired(fv, field.Type, nestedPath, values, prefix))
 			continue
 		}
@@ -147,11 +134,7 @@ func checkRequired(v reflect.Value, t reflect.Type, path string, values map[stri
 				continue
 			}
 
-			nestedName := toScreamingSnake(field.Name)
-			if tag.Name != "" {
-				nestedName = tag.Name
-			}
-			nestedPath := path + nestedName + "_"
+			nestedPath := nestedFieldPath(path, field, tag)
 			errs = appendError(errs, checkRequired(fv.Elem(), field.Type.Elem(), nestedPath, values, prefix))
 			continue
 		}
@@ -500,9 +483,33 @@ func withPrefix(prefix, key string) string {
 	return prefix + "_" + key
 }
 
-func hasAnyKeyWithPrefix(values map[string]any, keyPrefix string) bool {
-	for k, v := range values {
-		if strings.HasPrefix(k, keyPrefix) && v != nil {
+// nestedHasValues reports whether values contains a non-nil key for any leaf
+// field of the nested struct type t at path and prefix. It handles embedded
+// structs, where path can be empty.
+func nestedHasValues(t reflect.Type, path, prefix string, values map[string]any) bool {
+	for i := 0; i < t.NumField(); i++ {
+		field := t.Field(i)
+		if field.PkgPath != "" && !field.Anonymous {
+			continue
+		}
+		tag := parseEnvxTag(field.Tag.Get("envx"))
+		if tag.Skip {
+			continue
+		}
+		if isNestedStruct(field.Type) {
+			if nestedHasValues(field.Type, nestedFieldPath(path, field, tag), prefix, values) {
+				return true
+			}
+			continue
+		}
+		if isNestedStructPointer(field.Type) {
+			if nestedHasValues(field.Type.Elem(), nestedFieldPath(path, field, tag), prefix, values) {
+				return true
+			}
+			continue
+		}
+		key := withPrefix(prefix, fieldKey(path, field.Name, tag.Name))
+		if v, ok := values[key]; ok && v != nil {
 			return true
 		}
 	}

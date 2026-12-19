@@ -13,15 +13,15 @@
 //	envx:"-" // ignore the field
 //
 // Field names become SCREAMING_SNAKE_CASE keys when name is omitted. Nested
-// structs use the field name as a key prefix. A field with a name tag uses the
-// tag value exactly as written.
+// structs use the field name as a key prefix. Anonymous embedded structs
+// promote their fields without a prefix unless they have a name tag. A field
+// with a name tag uses the tag value exactly as written.
 //
 // # Supported types
 //
 // Strings, booleans, signed and unsigned integers, floats, time.Duration,
 // slices (comma-separated or JSON arrays), pointers, nested structs, and types
-// that implement encoding.TextUnmarshaler are supported. A field with an
-// anonymous embedded struct currently uses the embedded type name as a prefix.
+// that implement encoding.TextUnmarshaler are supported.
 //
 // # Enum validation
 //

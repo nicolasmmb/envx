@@ -74,11 +74,7 @@ func extractDefaults(t reflect.Type, path string) map[string]string {
 		}
 
 		if isNestedStruct(field.Type) {
-			nestedName := toScreamingSnake(field.Name)
-			if tag.Name != "" {
-				nestedName = tag.Name
-			}
-			nestedPath := path + nestedName + "_"
+			nestedPath := nestedFieldPath(path, field, tag)
 			for k, v := range extractDefaults(field.Type, nestedPath) {
 				values[k] = v
 			}

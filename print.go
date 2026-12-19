@@ -49,6 +49,10 @@ func printStruct(w io.Writer, v reflect.Value, t reflect.Type, indent string) {
 		}
 
 		if isNestedStruct(field.Type) {
+			if field.Anonymous && tag.Name == "" {
+				printStruct(w, fv, field.Type, indent)
+				continue
+			}
 			fmt.Fprintf(w, "%s%s:\n", indent, field.Name)
 			printStruct(w, fv, field.Type, indent+"  ")
 			continue
