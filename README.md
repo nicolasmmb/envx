@@ -780,6 +780,8 @@ loader.StopWatching()  // Stop file watcher
 
 Reload callbacks run one at a time in reload order. Panics in callbacks are recovered and reported to the logger and `WithOnReloadError`. The watcher reloads when the file content changes, including edits with the same modification time. A missing watched file is reported and keeps the last good config.
 
+The type `T` in `WithOnReload[T]` and `WithValidator[T]` must match the config type used with `Load[T]` or `NewLoader[T]`. A mismatch returns `ErrInvalidOption` from `Load` or `StartWatching` instead of being ignored.
+
 ### Errors
 
 ```go

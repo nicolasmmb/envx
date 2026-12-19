@@ -37,5 +37,6 @@
 //
 // Load returns *Error for a single field error and *MultiError when more than
 // one field fails. Use errors.Is and errors.As to inspect sentinel errors and
-// the original causes.
+// the original causes. A type mismatch in WithOnReload or WithValidator returns
+// ErrInvalidOption from Load or StartWatching.
 package envx
