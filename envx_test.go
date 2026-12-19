@@ -1645,7 +1645,7 @@ func TestWatchLoopBranches(t *testing.T) {
 	close(stop)
 	var wg sync.WaitGroup
 	wg.Add(1)
-	newWatchLoop(loader, o, os.Stat).run(stop, &wg)
+	newWatchLoop(loader, o, os.ReadFile).run(stop, &wg)
 	wg.Wait()
 
 	stop = make(chan struct{})
@@ -1654,9 +1654,9 @@ func TestWatchLoopBranches(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 		close(stop)
 	}()
-	errStat := func(string) (os.FileInfo, error) {
+	errRead := func(string) ([]byte, error) {
 		return nil, os.ErrNotExist
 	}
-	newWatchLoop(loader, o, errStat).run(stop, &wg)
+	newWatchLoop(loader, o, errRead).run(stop, &wg)
 	wg.Wait()
 }
