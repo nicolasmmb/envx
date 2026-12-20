@@ -84,12 +84,8 @@ func TestLoad_Defaults(t *testing.T) {
 }
 
 func TestLoad_Env(t *testing.T) {
-	os.Setenv("PORT", "3000")
-	os.Setenv("DEBUG", "true")
-	t.Cleanup(func() {
-		os.Unsetenv("PORT")
-		os.Unsetenv("DEBUG")
-	})
+	t.Setenv("PORT", "3000")
+	t.Setenv("DEBUG", "true")
 
 	type Config struct {
 		Port  int  `envx:"name=PORT,default=8080"`
@@ -188,8 +184,7 @@ func TestLoad_RequiredTime(t *testing.T) {
 }
 
 func TestLoad_RequiredWithValue(t *testing.T) {
-	os.Setenv("DATABASE_URL", "postgres://localhost/db")
-	t.Cleanup(func() { os.Unsetenv("DATABASE_URL") })
+	t.Setenv("DATABASE_URL", "postgres://localhost/db")
 
 	type Config struct {
 		DatabaseURL string `envx:"name=DATABASE_URL,required=true"`
@@ -206,12 +201,8 @@ func TestLoad_RequiredWithValue(t *testing.T) {
 }
 
 func TestLoad_NestedStruct(t *testing.T) {
-	os.Setenv("DATABASE_HOST", "db.example.com")
-	os.Setenv("DATABASE_PORT", "5432")
-	t.Cleanup(func() {
-		os.Unsetenv("DATABASE_HOST")
-		os.Unsetenv("DATABASE_PORT")
-	})
+	t.Setenv("DATABASE_HOST", "db.example.com")
+	t.Setenv("DATABASE_PORT", "5432")
 
 	type Config struct {
 		Database struct {
@@ -234,8 +225,7 @@ func TestLoad_NestedStruct(t *testing.T) {
 }
 
 func TestLoad_Slice(t *testing.T) {
-	os.Setenv("HOSTS", "host1,host2,host3")
-	t.Cleanup(func() { os.Unsetenv("HOSTS") })
+	t.Setenv("HOSTS", "host1,host2,host3")
 
 	type Config struct {
 		Hosts []string
@@ -255,8 +245,7 @@ func TestLoad_Slice(t *testing.T) {
 }
 
 func TestLoad_SliceCSV(t *testing.T) {
-	os.Setenv("ORIGINS", `"http://a.com","http://b.com,c.com"`)
-	t.Cleanup(func() { os.Unsetenv("ORIGINS") })
+	t.Setenv("ORIGINS", `"http://a.com","http://b.com,c.com"`)
 
 	type Config struct {
 		Origins []string
@@ -314,8 +303,7 @@ DEBUG=true
 }
 
 func TestLoad_WithPrefix(t *testing.T) {
-	os.Setenv("APP_PORT", "9000")
-	t.Cleanup(func() { os.Unsetenv("APP_PORT") })
+	t.Setenv("APP_PORT", "9000")
 
 	type Config struct {
 		Port int `envx:"name=PORT,default=8080"`
@@ -332,8 +320,7 @@ func TestLoad_WithPrefix(t *testing.T) {
 }
 
 func TestLoad_WithPrefix_IgnoresUnprefixed(t *testing.T) {
-	os.Setenv("PORT", "9000")
-	t.Cleanup(func() { os.Unsetenv("PORT") })
+	t.Setenv("PORT", "9000")
 
 	type Config struct {
 		Port int `envx:"name=PORT,default=8080"`
@@ -538,8 +525,7 @@ func TestLoad_ValidatorInterface(t *testing.T) {
 }
 
 func TestLoad_Duration(t *testing.T) {
-	os.Setenv("TIMEOUT", "5m30s")
-	t.Cleanup(func() { os.Unsetenv("TIMEOUT") })
+	t.Setenv("TIMEOUT", "5m30s")
 
 	type Config struct {
 		Timeout time.Duration `envx:"name=TIMEOUT,default=30s"`
