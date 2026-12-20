@@ -4,6 +4,7 @@ import (
 	"encoding"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 )
@@ -45,10 +46,8 @@ func validateNativeEnum(key string, fv reflect.Value) error {
 	if raw, ok := lookupInterface(fv, enumInterface); ok {
 		allowed := raw.(Enum).EnumValues()
 		got := formatEnumValue(fv)
-		for _, option := range allowed {
-			if got == option {
-				return nil
-			}
+		if slices.Contains(allowed, got) {
+			return nil
 		}
 		return &Error{Field: key, Err: fmt.Errorf("%w: %q not in enum (%s)", ErrParse, got, strings.Join(allowed, ", "))}
 	}
