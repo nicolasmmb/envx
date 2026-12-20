@@ -22,8 +22,8 @@ func (envProvider) ignoreUnknownLowercaseKeys() bool { return true }
 func (p *envProvider) Values() (map[string]any, error) {
 	values := make(map[string]any)
 	for _, env := range os.Environ() {
-		if i := strings.Index(env, "="); i >= 0 {
-			values[env[:i]] = env[i+1:]
+		if key, val, ok := strings.Cut(env, "="); ok {
+			values[key] = val
 		}
 	}
 	return values, nil
@@ -122,9 +122,7 @@ func (p *fileProvider) Values() (map[string]any, error) {
 
 func parseDotEnv(data []byte) map[string]string {
 	values := make(map[string]string)
-	lines := strings.Split(string(data), "\n")
-
-	for _, line := range lines {
+	for line := range strings.SplitSeq(string(data), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
@@ -132,16 +130,15 @@ func parseDotEnv(data []byte) map[string]string {
 
 		line = trimDotEnvExport(line)
 
-		idx := strings.Index(line, "=")
-		if idx == -1 {
+		key, val, ok := strings.Cut(line, "=")
+		if !ok {
 			continue
 		}
-
-		key := strings.TrimSpace(line[:idx])
+		key = strings.TrimSpace(key)
 		if key == "" {
 			continue
 		}
-		val := strings.TrimSpace(line[idx+1:])
+		val = strings.TrimSpace(val)
 
 		values[key] = parseDotEnvValue(val)
 	}

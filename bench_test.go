@@ -125,3 +125,14 @@ func BenchmarkParseAndValidate_ComplexMap(b *testing.B) {
 		benchResultComplex = &cfg
 	}
 }
+
+var benchDotEnvValues map[string]string
+
+func BenchmarkParseDotEnv(b *testing.B) {
+	data := []byte("PORT=8080\nHOST=localhost\nDEBUG=true\nFEATURES=a,b,c\n")
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		benchDotEnvValues = parseDotEnv(data)
+	}
+}
