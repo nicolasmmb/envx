@@ -50,11 +50,11 @@ func TestPlanFor_Concurrent(t *testing.T) {
 
 	types := []reflect.Type{reflect.TypeFor[a](), reflect.TypeFor[b]()}
 	var wg sync.WaitGroup
-	for i := 0; i < 32; i++ {
+	for i := range 32 {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			for j := 0; j < 100; j++ {
+			for j := range 100 {
 				tp := types[(i+j)%len(types)]
 				if _, err := planFor(tp); err != nil {
 					t.Errorf("planFor: %v", err)

@@ -64,7 +64,7 @@ func buildPlan(t reflect.Type, path string, stack map[reflect.Type]bool) (*struc
 	defer delete(stack, t)
 
 	plan := &structPlan{}
-	for i := 0; i < t.NumField(); i++ {
+	for i := range t.NumField() {
 		field := t.Field(i)
 		if !field.IsExported() && !field.Anonymous {
 			continue

@@ -86,7 +86,7 @@ func isScreamingSnake(s string) bool {
 		return false
 	}
 	prevUnderscore := false
-	for i := 0; i < len(s); i++ {
+	for i := range len(s) {
 		c := s[i]
 		switch {
 		case c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
