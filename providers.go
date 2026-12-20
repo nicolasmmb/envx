@@ -218,7 +218,7 @@ func (p *mapProvider) Values() (map[string]any, error) {
 // ============================================================================
 
 func resolveStructType[T any]() (reflect.Type, error) {
-	t := reflect.TypeOf((*T)(nil)).Elem()
+	t := reflect.TypeFor[T]()
 	for t != nil && t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}

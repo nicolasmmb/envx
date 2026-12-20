@@ -18,7 +18,7 @@ func TestPlanFor_CacheReusesPlan(t *testing.T) {
 		Inner inner
 	}
 
-	t1 := reflect.TypeOf(Config{})
+	t1 := reflect.TypeFor[Config]()
 	p1, err := planFor(t1)
 	if err != nil {
 		t.Fatalf("planFor: %v", err)
@@ -48,7 +48,7 @@ func TestPlanFor_Concurrent(t *testing.T) {
 		Other string `envx:"name=OTHER"`
 	}
 
-	types := []reflect.Type{reflect.TypeOf(a{}), reflect.TypeOf(b{})}
+	types := []reflect.Type{reflect.TypeFor[a](), reflect.TypeFor[b]()}
 	var wg sync.WaitGroup
 	for i := 0; i < 32; i++ {
 		wg.Add(1)
@@ -71,7 +71,7 @@ func TestPlan_RecursiveTypeReturnsError(t *testing.T) {
 		Next *recursive `envx:"name=NEXT"`
 	}
 
-	_, err := planFor(reflect.TypeOf(recursive{}))
+	_, err := planFor(reflect.TypeFor[recursive]())
 	if !errors.Is(err, ErrUnsupportedType) {
 		t.Fatalf("expected ErrUnsupportedType for recursive type, got %v", err)
 	}
@@ -85,7 +85,7 @@ func TestPlan_LowercaseNameAllowed(t *testing.T) {
 		Port int `envx:"name=port,default=8080"`
 	}
 
-	plan, err := planFor(reflect.TypeOf(Config{}))
+	plan, err := planFor(reflect.TypeFor[Config]())
 	if err != nil {
 		t.Fatalf("planFor: %v", err)
 	}

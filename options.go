@@ -105,7 +105,7 @@ func WithSlog(logger *slog.Logger) Option {
 // reported to the logger and WithOnReloadError. Do not call StopWatching from
 // inside the callback: it waits for the watcher goroutine.
 func WithOnReload[T any](fn func(old *T, new *T)) Option {
-	expected := reflect.TypeOf((*T)(nil))
+	expected := reflect.TypeFor[*T]()
 	return func(o *options) {
 		if mismatch := optionTypeMismatch(o, "WithOnReload", expected); mismatch != nil {
 			return
@@ -145,7 +145,7 @@ func WithOnReloadError(fn func(error)) Option {
 // T must match the config type used with Load or NewLoader. A mismatch makes
 // Load and StartWatching return ErrInvalidOption.
 func WithValidator[T any](fn func(*T) error) Option {
-	expected := reflect.TypeOf((*T)(nil))
+	expected := reflect.TypeFor[*T]()
 	return func(o *options) {
 		if mismatch := optionTypeMismatch(o, "WithValidator", expected); mismatch != nil {
 			return

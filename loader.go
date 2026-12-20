@@ -71,7 +71,7 @@ func loadInternal[T any](opts ...Option) (map[string]any, *T, error) {
 
 func prepareOptions[T any](opts []Option) *options {
 	o := defaultOptions()
-	o.configType = reflect.TypeOf((*T)(nil))
+	o.configType = reflect.TypeFor[*T]()
 	for _, opt := range opts {
 		opt(o)
 	}
