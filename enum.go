@@ -31,7 +31,7 @@ func validateNativeEnum(key string, fv reflect.Value) error {
 	}
 
 	if fv.Kind() == reflect.Slice || fv.Kind() == reflect.Array {
-		for i := 0; i < fv.Len(); i++ {
+		for i := range fv.Len() {
 			if err := validateNativeEnum(fmt.Sprintf("%s[%d]", key, i), fv.Index(i)); err != nil {
 				return err
 			}

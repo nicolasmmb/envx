@@ -165,7 +165,7 @@ func parseDotEnvValue(val string) string {
 		return val
 	}
 
-	for i := 0; i < len(val); i++ {
+	for i := range len(val) {
 		if val[i] == '#' && (i == 0 || val[i-1] == ' ' || val[i-1] == '\t') {
 			return strings.TrimSpace(val[:i])
 		}

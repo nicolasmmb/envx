@@ -41,14 +41,14 @@ func cloneValue(v reflect.Value) reflect.Value {
 			return reflect.Zero(v.Type())
 		}
 		out := reflect.MakeSlice(v.Type(), v.Len(), v.Len())
-		for i := 0; i < v.Len(); i++ {
+		for i := range v.Len() {
 			out.Index(i).Set(cloneValue(v.Index(i)))
 		}
 		return out
 
 	case reflect.Array:
 		out := reflect.New(v.Type()).Elem()
-		for i := 0; i < v.Len(); i++ {
+		for i := range v.Len() {
 			out.Index(i).Set(cloneValue(v.Index(i)))
 		}
 		return out
@@ -67,7 +67,7 @@ func cloneValue(v reflect.Value) reflect.Value {
 	case reflect.Struct:
 		out := reflect.New(v.Type()).Elem()
 		out.Set(v)
-		for i := 0; i < v.NumField(); i++ {
+		for i := range v.NumField() {
 			if v.Type().Field(i).IsExported() && out.Field(i).CanSet() {
 				out.Field(i).Set(cloneValue(v.Field(i)))
 			}
