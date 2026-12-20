@@ -8,6 +8,7 @@ import (
 )
 
 // Logger defines minimal logging used inside the package.
+// By default package logs are discarded. Use WithOutput, WithLogger, or WithSlog.
 type Logger interface {
 	Printf(format string, args ...any)
 }

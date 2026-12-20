@@ -73,8 +73,8 @@ func BenchmarkLoad_ComplexPrefixPointers(b *testing.B) {
 	b.Setenv("APPBENCH_ENV", "staging")
 	b.Setenv("APPBENCH_PORT", "8181")
 	b.Setenv("APPBENCH_DATABASE_URL", "postgres://localhost/bench")
-	b.Setenv("APPBENCH_DEBUG", "true")
-	b.Setenv("APPBENCH_ALLOWED_ORIGINS", "https://a.example.com,https://b.example.com")
+	b.Setenv("APPBENCH_FEATURES_DEBUG", "true")
+	b.Setenv("APPBENCH_FEATURES_ALLOWED_ORIGINS", "https://a.example.com,https://b.example.com")
 	b.Setenv("APPBENCH_TIMEOUT", "90s")
 
 	opts := []Option{
@@ -99,15 +99,15 @@ func BenchmarkLoad_ComplexPrefixPointers(b *testing.B) {
 
 func BenchmarkParseAndValidate_ComplexMap(b *testing.B) {
 	values := map[string]any{
-		"APPBENCH_NAME":                   "bench-api",
-		"APPBENCH_ENV":                    "production",
-		"APPBENCH_PORT":                   "8082",
-		"APPBENCH_DATABASE_URL":           "postgres://localhost/bench",
-		"APPBENCH_DATABASE_POOL_SIZE":     "20",
-		"APPBENCH_DEBUG":                  "true",
-		"APPBENCH_ALLOWED_ORIGINS":        "https://a.example.com,https://b.example.com",
-		"APPBENCH_TIMEOUT":                "75s",
-		"APPBENCH_UNUSED_EXTRA_PARAMETER": "noop",
+		"APPBENCH_NAME":                     "bench-api",
+		"APPBENCH_ENV":                      "production",
+		"APPBENCH_PORT":                     "8082",
+		"APPBENCH_DATABASE_URL":             "postgres://localhost/bench",
+		"APPBENCH_DATABASE_POOL_SIZE":       "20",
+		"APPBENCH_FEATURES_DEBUG":           "true",
+		"APPBENCH_FEATURES_ALLOWED_ORIGINS": "https://a.example.com,https://b.example.com",
+		"APPBENCH_TIMEOUT":                  "75s",
+		"APPBENCH_UNUSED_EXTRA_PARAMETER":   "noop",
 	}
 	logger := newWriterLogger(io.Discard)
 

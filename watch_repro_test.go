@@ -90,6 +90,10 @@ func TestWatchRepro_DeletedFileReportsError(t *testing.T) {
 	deadline := time.Now().Add(500 * time.Millisecond)
 	for time.Now().Before(deadline) {
 		if errs.Load() > 0 {
+			cfg := loader.Get()
+			if cfg == nil || cfg.Port != 8080 {
+				t.Fatalf("last good config must be kept after delete, got %+v", cfg)
+			}
 			return
 		}
 		time.Sleep(10 * time.Millisecond)

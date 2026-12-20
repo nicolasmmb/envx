@@ -5,6 +5,7 @@ import (
 	"math"
 	"reflect"
 	"testing"
+	"time"
 )
 
 type anyProvider map[string]any
@@ -107,5 +108,30 @@ func TestNumericConversion_ErrorsAreParseErrors(t *testing.T) {
 	_, err := Load[Config](WithProvider(anyProvider{"PORT": 1.5}))
 	if !errors.Is(err, ErrParse) {
 		t.Fatalf("expected ErrParse, got %v", err)
+	}
+}
+
+func TestNumericConversion_DurationAcceptsNumericKinds(t *testing.T) {
+	type Config struct {
+		D time.Duration `envx:"name=D"`
+	}
+
+	cases := []any{int(5), int32(5), uint(5), uint64(5), float32(5), float64(5), time.Duration(5), int64(5), "5ns"}
+	for _, val := range cases {
+		cfg, err := Load[Config](WithProvider(anyProvider{"D": val}))
+		if err != nil {
+			t.Fatalf("duration value %T(%v): %v", val, val, err)
+		}
+		if cfg.D != 5 {
+			t.Fatalf("duration value %T(%v) = %v, want 5ns", val, val, cfg.D)
+		}
+	}
+
+	if _, err := Load[Config](WithProvider(anyProvider{"D": 1.5})); !errors.Is(err, ErrParse) {
+		t.Fatalf("expected ErrParse for fractional duration, got %v", err)
+	}
+	neg, err := Load[Config](WithProvider(anyProvider{"D": -1}))
+	if err != nil || neg.D != -1 {
+		t.Fatalf("negative duration: cfg=%v err=%v", neg, err)
 	}
 }

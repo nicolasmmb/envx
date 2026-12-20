@@ -29,11 +29,9 @@ func (Environment) EnumValues() []string {
 
 // Config demonstrates most envx features in one place.
 type Config struct {
-	App struct {
-		Name string      `envx:"name=NAME,default=envx"`
-		Env  Environment `envx:"name=ENV,default=local"`
-		Port int         `envx:"name=PORT,default=8080"`
-	}
+	Name string      `envx:"name=NAME,default=envx"`
+	Env  Environment `envx:"name=ENV,default=local"`
+	Port int         `envx:"name=PORT,default=8080"`
 
 	Database struct {
 		URL      string `envx:"name=URL,required=true,secret=true"`
@@ -50,21 +48,22 @@ type Config struct {
 
 func main() {
 	logger := log.New(os.Stdout, "[config] ", log.LstdFlags)
+	configPath := "example/full/config.json"
 
 	loader := envx.NewLoader[Config](
 		envx.WithLogger(logger),
 		envx.WithPrefix("APP"),
-		envx.WithProvider(envx.FileOptional("config.json")), // optional JSON/.env file
+		envx.WithProvider(envx.FileOptional(configPath)), // JSON or .env file
 		envx.WithValidator(func(cfg *Config) error {
-			if cfg.App.Port < 1024 {
+			if cfg.Port < 1024 {
 				return errors.New("APP_PORT must be >= 1024")
 			}
 			return nil
 		}),
 		envx.WithOnReload(func(old *Config, new *Config) {
-			logger.Printf("config reloaded: port %d -> %d", old.App.Port, new.App.Port)
+			logger.Printf("config reloaded: port %d -> %d", old.Port, new.Port)
 		}),
-		envx.WithWatch("config.json", 2*time.Second),
+		envx.WithWatch(configPath, 2*time.Second),
 	)
 
 	cfg, err := loader.Load()
@@ -78,6 +77,6 @@ func main() {
 	}
 	defer loader.StopWatching()
 
-	fmt.Printf("\nRunning %s on :%d (env=%s)\n", cfg.App.Name, cfg.App.Port, cfg.App.Env)
+	fmt.Printf("\nRunning %s on :%d (env=%s)\n", cfg.Name, cfg.Port, cfg.Env)
 	select {}
 }

@@ -2,6 +2,7 @@ package envx_test
 
 import (
 	"bytes"
+	"errors"
 	"strings"
 	"testing"
 
@@ -103,5 +104,52 @@ func TestEmbedded_DefaultsAndPrint(t *testing.T) {
 	out := buf.String()
 	if !strings.Contains(out, "HOST") || strings.Contains(out, "Defaults:") {
 		t.Fatalf("expected inlined embedded fields in PrintTo, got:\n%s", out)
+	}
+}
+
+type unexportedBase struct {
+	URL  string `envx:"name=URL,required=true"`
+	Port int    `envx:"name=PORT,default=5432"`
+}
+
+type configWithUnexported struct {
+	unexportedBase
+}
+
+func TestEmbedded_UnexportedPromotesFields(t *testing.T) {
+	cfg, err := envx.Load[configWithUnexported](envx.WithProvider(envx.Map(map[string]string{"URL": "postgres://hidden"})))
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if cfg.URL != "postgres://hidden" {
+		t.Fatalf("URL = %q", cfg.URL)
+	}
+	if cfg.Port != 5432 {
+		t.Fatalf("default Port = %d, want 5432", cfg.Port)
+	}
+
+	_, err = envx.Load[configWithUnexported]()
+	if !errors.Is(err, envx.ErrRequired) {
+		t.Fatalf("expected ErrRequired for unexported embedded field, got %v", err)
+	}
+
+	var buf bytes.Buffer
+	envx.PrintTo(&buf, cfg)
+	if !strings.Contains(buf.String(), "URL") {
+		t.Fatalf("expected URL in PrintTo output:\n%s", buf.String())
+	}
+}
+
+type configWithUnexportedPointer struct {
+	*unexportedBase
+}
+
+func TestEmbedded_UnexportedPointerReturnsError(t *testing.T) {
+	_, err := envx.Load[configWithUnexportedPointer](envx.WithProvider(envx.Map(map[string]string{"URL": "postgres://ptr"})))
+	if !errors.Is(err, envx.ErrUnsupportedType) {
+		t.Fatalf("expected ErrUnsupportedType for unexported embedded pointer, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "unexported embedded pointer") {
+		t.Fatalf("expected clear error, got %v", err)
 	}
 }

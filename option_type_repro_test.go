@@ -87,3 +87,14 @@ func TestOptionTypeRepro_StartWatchingWrongTypeReturnsError(t *testing.T) {
 		t.Fatalf("expected ErrInvalidOption, got %v", err)
 	}
 }
+
+func TestOptionTypeRepro_WatchEmptyPathReturnsError(t *testing.T) {
+	type Config struct {
+		Port int `envx:"default=8080"`
+	}
+
+	loader := envx.NewLoader[Config](envx.WithWatch("", time.Second))
+	if err := loader.StartWatching(); !errors.Is(err, envx.ErrInvalidOption) {
+		t.Fatalf("expected ErrInvalidOption for empty watch path, got %v", err)
+	}
+}

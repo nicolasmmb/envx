@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 type sequenceProvider struct {
@@ -171,5 +172,71 @@ func TestReloadConfig_UnchangedConfigSkipsCallback(t *testing.T) {
 	}
 	if loader.Version() != 1 {
 		t.Fatalf("expected version 1, got %d", loader.Version())
+	}
+}
+
+type countingProvider struct {
+	mu sync.Mutex
+	n  int
+}
+
+func (p *countingProvider) Values() (map[string]any, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.n++
+	return map[string]any{"ENVX_SEQ_PORT": strconv.Itoa(p.n)}, nil
+}
+
+func TestReloadConfig_ConcurrentCallsAreSerialized(t *testing.T) {
+	type Config struct {
+		Port int `envx:"name=ENVX_SEQ_PORT,default=0"`
+	}
+
+	provider := &countingProvider{}
+	var mu sync.Mutex
+	active, maxActive, calls := 0, 0, 0
+
+	loader := NewLoader[Config](
+		WithProvider(provider),
+		WithOnReload(func(old, new *Config) {
+			mu.Lock()
+			active++
+			if active > maxActive {
+				maxActive = active
+			}
+			mu.Unlock()
+			time.Sleep(2 * time.Millisecond)
+			mu.Lock()
+			calls++
+			active--
+			mu.Unlock()
+		}),
+	)
+	if _, err := loader.Load(); err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	o := newReloadOptions(t, WithProvider(provider))
+
+	const n = 8
+	var wg sync.WaitGroup
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			loader.reloadConfig(o)
+		}()
+	}
+	wg.Wait()
+
+	mu.Lock()
+	defer mu.Unlock()
+	if maxActive != 1 {
+		t.Fatalf("expected serialized callbacks, max active = %d", maxActive)
+	}
+	if calls != n {
+		t.Fatalf("expected %d callbacks, got %d", n, calls)
+	}
+	if loader.Version() != n+1 {
+		t.Fatalf("expected version %d, got %d", n+1, loader.Version())
 	}
 }

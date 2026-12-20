@@ -16,6 +16,15 @@ func TestBuildVersion(t *testing.T) {
 		{"devel", &debug.BuildInfo{Main: debug.Module{Version: "(devel)"}}, true, "devel"},
 		{"empty", &debug.BuildInfo{}, true, "devel"},
 		{"unavailable", nil, false, "unknown"},
+		{"envx main", &debug.BuildInfo{Main: debug.Module{Path: modulePath, Version: "v1.5.0"}}, true, "v1.5.0"},
+		{"envx dependency", &debug.BuildInfo{
+			Main: debug.Module{Path: "example.com/app", Version: "v9.9.9"},
+			Deps: []*debug.Module{{Path: modulePath, Version: "v1.2.3"}},
+		}, true, "v1.2.3"},
+		{"envx dependency replaced", &debug.BuildInfo{
+			Main: debug.Module{Path: "example.com/app", Version: "v9.9.9"},
+			Deps: []*debug.Module{{Path: modulePath, Version: "v1.2.3", Replace: &debug.Module{Path: "../envx", Version: "v1.2.4"}}},
+		}, true, "v1.2.4"},
 	}
 
 	original := readBuildInfo

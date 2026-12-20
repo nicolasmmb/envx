@@ -198,7 +198,9 @@ type mapProvider struct {
 	values map[string]string
 }
 
-// Map returns a provider backed by values. Keys are used exactly as provided.
+// Map returns a provider backed by values. Keys follow the same case-sensitive
+// naming rules as all providers. With WithPrefix, unprefixed keys are automatically
+// prefixed unless an already-prefixed key is present.
 func Map(values map[string]string) Provider {
 	return &mapProvider{values: values}
 }
