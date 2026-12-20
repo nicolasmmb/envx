@@ -11,20 +11,39 @@ import "runtime/debug"
 // binary by the Go toolchain.
 const Version = "1.2.6"
 
+const modulePath = "github.com/nicolasmmb/envx"
+
 var readBuildInfo = debug.ReadBuildInfo
 
-// BuildVersion returns the module version embedded in the binary.
+// BuildVersion returns the envx module version embedded in the binary.
 //
-// It returns "devel" for builds without module version information, such as
-// "go test" and "go run" from a local checkout. It returns "unknown" when the
-// build information cannot be read.
+// When envx is the main module, it uses the main module version. Otherwise it
+// looks up envx in the module dependencies. If envx is not listed, it falls
+// back to the main module version. It returns "devel" for builds without
+// module version information and "unknown" when build info cannot be read.
 func BuildVersion() string {
 	info, ok := readBuildInfo()
 	if !ok || info == nil {
 		return "unknown"
 	}
-	if info.Main.Version == "" || info.Main.Version == "(devel)" {
+	if info.Main.Path == modulePath {
+		return normalizeVersion(info.Main.Version)
+	}
+	for _, dep := range info.Deps {
+		if dep.Path != modulePath {
+			continue
+		}
+		if dep.Replace != nil && dep.Replace.Version != "" {
+			return normalizeVersion(dep.Replace.Version)
+		}
+		return normalizeVersion(dep.Version)
+	}
+	return normalizeVersion(info.Main.Version)
+}
+
+func normalizeVersion(v string) string {
+	if v == "" || v == "(devel)" {
 		return "devel"
 	}
-	return info.Main.Version
+	return v
 }

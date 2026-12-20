@@ -23,14 +23,18 @@ var (
 	ErrInvalidOption = errors.New("invalid option")
 	// ErrInvalidTag is reserved for invalid struct tag values.
 	ErrInvalidTag = errors.New("invalid tag")
-	// ErrInvalidKey means a provider key is not SCREAMING_SNAKE_CASE.
+	// ErrInvalidKey means a provider key violates the key naming rules,
+	// for example a lowercase key for an auto-named field or an unknown
+	// lowercase key from a non-Env provider.
 	ErrInvalidKey = errors.New("invalid key")
 )
 
 // Error describes a problem on one config field.
 type Error struct {
+	// Field is the config key or field name related to the error.
 	Field string
-	Err   error
+	// Err is the wrapped cause.
+	Err error
 }
 
 // Error returns the field name and the wrapped cause.
@@ -44,9 +48,11 @@ func (e *Error) Unwrap() error { return e.Err }
 // MultiError collects more than one configuration error.
 // Use errors.Is and errors.As to inspect every error in the list.
 type MultiError struct {
+	// Errors holds each collected field error in declaration order.
 	Errors []error
 }
 
+// Error returns a summary line followed by each collected error on its own line.
 func (m *MultiError) Error() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "envx: configuration has %d errors", len(m.Errors))

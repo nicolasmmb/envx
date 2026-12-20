@@ -55,7 +55,7 @@ cfg := envx.MustLoad[Config]()
 Only Go standard library. No external packages.
 
 ### 🔒 Type-Safe
-Full type safety with Go 1.21+ generics.
+Full type safety with Go 1.24+ generics.
 
 ### 🐍 Auto Naming
 `CamelCase` → `SCREAMING_SNAKE_CASE` automatically.
@@ -213,6 +213,7 @@ See `example/complete/main.go` for a full setup with:
 
 Use `envx:"-"` to ignore a field.
 Use `deprecated=true` to log a warning when a key is used.
+Comma-separated slice defaults must be quoted in the tag, for example `default="development,staging"`.
 Enum values are declared by the type, not by tags. See [Enums](#enums).
 
 ### Key Naming Rules
@@ -263,7 +264,7 @@ type Config struct {
 | JSON | `{"PORT": 9000}` | does not match |
 | `Map` | `{"MyKey": "2"}` | accepted |
 
-`name=PORT` (uppercase) matches `PORT` and does not match `port`. With `required=true`, a missing exact key returns `ErrRequired`. An optional missing field keeps its default or zero value.
+`name=PORT` (uppercase) matches `PORT`. A lowercase `port` follows the source rule: for `Map`, `.env`, and JSON it fails with `ErrInvalidKey`; for env it is treated as missing (`ErrRequired` with `required=true`, otherwise default or zero). An optional missing field keeps its default or zero value.
 
 #### Nested structs
 
@@ -506,7 +507,7 @@ custom providers. They also work with pointer and slice fields:
 ```go
 type Config struct {
     Env    Environment   `envx:"name=APP_ENV,default=development"`
-    Others []Environment `envx:"name=OTHER_ENVS,default=development,staging"`
+    Others []Environment `envx:"name=OTHER_ENVS,default=\"development,staging\""`
 }
 ```
 
@@ -517,17 +518,24 @@ type Config struct {
 - `EnumValues` entries are compared against the field's formatted value, so a
   string-backed enum should return the same strings used by its constants.
 - Value and pointer receivers are both supported for all three contracts.
+- `Enum` takes precedence over `EnumValidator`: if `EnumValues` accepts the value, envx returns `nil` and does not call `IsValid`. `IsValid` runs only when the type does not implement `Enum` or `EnumValues` returns an empty list.
+- An empty `EnumValues()` list rejects every loaded value with `ErrParse`.
+- `encoding.TextUnmarshaler` is used during parse (`UnmarshalText`) and its error is wrapped as `ErrParse`.
 
 ### Supported Types
 
 | Type | Example Value |
 |:-----|:--------------|
 | `string` | `"hello"` |
-| `int`, `int64` | `42` |
-| `float64` | `3.14` |
+| `int`, `int8`..`int64` | `42` |
+| `uint`, `uint8`..`uint64` | `42` |
+| `float32`, `float64` | `3.14` |
 | `bool` | `true`, `false` |
 | `time.Duration` | `30s`, `5m`, `1h` |
-| `[]string` | `a,b,c` |
+| `time.Time` | RFC 3339 string via `TextUnmarshaler` |
+| `[]T` | comma-separated string or JSON array |
+| pointers `*T` | nil when no value; allocated when a value exists |
+| `encoding.TextUnmarshaler` | custom parsing |
 | Native enums | Implement `Enum`, `EnumValidator` or `encoding.TextUnmarshaler` |
 | Nested structs | See below |
 
@@ -553,7 +561,7 @@ export DATABASE_URL="postgres://localhost/db"
 export DATABASE_POOL_SIZE="20"
 ```
 
-Embedded (anonymous) structs promote their fields like `encoding/json`. `type Config struct { Database }` reads `URL`, not `DATABASE_URL`. Add a `name` tag on the embedded field to add a prefix.
+Embedded (anonymous) structs promote their fields like `encoding/json`. `type Config struct { Database }` reads `URL`, not `DATABASE_URL`. Add a `name` tag on the embedded field to add a prefix. An unexported embedded struct value participates in parse, defaults, required, enum and `Print`; an unexported embedded pointer cannot be allocated and returns `ErrUnsupportedType` with a clear message. A nil nested struct pointer is treated as optional unless the pointer field has `required=true`; required leaves inside it are not checked while the pointer is nil.
 
 ---
 
@@ -567,9 +575,9 @@ cfg, _ := envx.Load[Config](
 )
 // Port → MYAPP_PORT
 // DatabaseURL → MYAPP_DATABASE_URL
-
-> Prefix is strict: when set, only prefixed variables are considered (defaults are automatically mapped with the prefix).
 ```
+
+> Prefix is strict: when set, only prefixed variables are considered (defaults are automatically mapped with the prefix). Unprefixed keys from `Map` and `File` are automatically prefixed; explicit `name` values keep their case.
 
 ### Multiple Sources
 
@@ -757,6 +765,13 @@ cfg, _ := envx.Load[Config](
     envx.WithProvider(&vaultProvider{client: client, path: "app/config"}),
 )
 ```
+
+Run from `example/vault` (it has its own `go.mod`, so root module stays zero-dependency):
+
+```bash
+cd example/vault
+VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN=... go run -tags vault .
+```
 </details>
 
 <details>
@@ -835,6 +850,8 @@ See `example/complete/main.go` and `example/complete/config.json`:
 APP_DATABASE_URL=postgres://localhost/envx_complete go run ./example/complete
 ```
 
+Run from the repository root. `example/complete` loads `.env` from the current working directory; copy `example/complete/.env.example` to the repository root `.env` if needed.
+
 The example shows:
 - default stack (`defaults -> .env -> env`)
 - `WithPrecedence(...)` for custom provider ordering
@@ -848,19 +865,21 @@ The example shows:
 See `example/full/main.go`:
 
 ```go
+configPath := "example/full/config.json"
+
 loader := envx.NewLoader[Config](
-    envx.WithPrefix("APP"),                       // strict prefix
-    envx.WithProvider(envx.FileOptional("config.json")),        // optional JSON/.env
-    envx.WithValidator(func(cfg *Config) error { // type-safe validator
-        if cfg.App.Port < 1024 {
+    envx.WithPrefix("APP"),                                  // strict prefix
+    envx.WithProvider(envx.FileOptional(configPath)),        // optional JSON/.env
+    envx.WithValidator(func(cfg *Config) error {             // type-safe validator
+        if cfg.Port < 1024 {
             return fmt.Errorf("APP_PORT must be >= 1024")
         }
         return nil
     }),
     envx.WithOnReload(func(old *Config, new *Config) {
-        log.Printf("config reloaded: port %d -> %d", old.App.Port, new.App.Port)
+        log.Printf("config reloaded: port %d -> %d", old.Port, new.Port)
     }),
-    envx.WithWatch("config.json", 2*time.Second), // hot reload
+    envx.WithWatch(configPath, 2*time.Second), // hot reload
 )
 
 cfg, err := loader.Load()
@@ -875,10 +894,12 @@ if err := loader.StartWatching(); err != nil {
 defer loader.StopWatching()
 ```
 
-Run it:
+Run it from the repository root:
 ```bash
-APP_DATABASE_URL=postgres://db/prod go run ./example/full
+go run ./example/full
 ```
+
+`example/full/config.json` supplies the default config. `APP_DATABASE_URL` in the environment overrides the file.
 
 </details>
 
@@ -917,9 +938,9 @@ envx.PrecedenceEnvWins
 envx.PrecedenceCustomWins
 ```
 
-> 🔇 By default, envx logs nothing. The last call between `WithOutput` and `WithLogger` wins. A nil logger or writer discards logs.
+> 🔇 By default, envx logs nothing. The last call among `WithOutput`, `WithLogger`, and `WithSlog` wins. A nil logger or writer discards logs.
 >
-> 🔁 File watching starts only when WithWatch is set, the interval is greater than zero, and the initial load succeeds. StartWatching returns `ErrWatchNotConfigured` or `ErrInvalidOption`.
+> 🔁 File watching starts only when `WithWatch` is set, the path is non-empty, and the interval is greater than zero. `StartWatching` returns `ErrWatchNotConfigured`, `ErrInvalidOption`, or the initial load error. Missing or unreadable watched files are reported through the logger and `WithOnReloadError`; the last good config is kept.
 
 See [Key Naming Rules](#key-naming-rules) for how keys are built, matched, and validated across all providers. Across providers, the later provider wins.
 
@@ -927,6 +948,7 @@ See [Key Naming Rules](#key-naming-rules) for how keys are built, matched, and v
 
 ```go
 envx.Defaults[T]()             // Struct tag defaults
+envx.DefaultsWithPrefix[T](p)  // Defaults with a prefix
 envx.Env()                     // Environment variables
 envx.File(path)                // JSON or .env file (missing file returns ErrProvider)
 envx.FileOptional(path)        // JSON or .env file (missing file is ignored)
@@ -941,14 +963,18 @@ The `.env` parser accepts `KEY=value`, an optional `export ` prefix, blank lines
 loader := envx.NewLoader[T](opts...)
 loader.Load()          // Load config
 loader.Get()           // Get an independent copy of the current config
-loader.Version()       // Get version number
+loader.Version()       // Count of successful config updates
 loader.StartWatching() // Start file watcher (returns error)
 loader.StopWatching()  // Stop file watcher
 ```
 
-Reload callbacks run one at a time in reload order. Panics in callbacks are recovered and reported to the logger and `WithOnReloadError`. The watcher reloads when the file content changes, including edits with the same modification time. A missing watched file is reported and keeps the last good config.
+`Get()` deep-copies exported fields. Unexported struct fields are copied by value, so reference values inside them (slices, maps, pointers) remain shared.
+
+`StartWatching` loads the initial config synchronously if it has not been loaded yet and returns any load error. Reload callbacks run one at a time in reload order because reloads are serialized. Only the last `WithOnReload` option is kept. Panics in callbacks are recovered and reported to the logger and `WithOnReloadError`. Do not call `StopWatching` from inside a reload callback (it waits for the watcher goroutine). The watcher reloads when the file content changes, including edits with the same modification time and file recreation. A missing watched file is reported and keeps the last good config. `WithOnReloadError` receives initial-load errors, watcher read errors, reload failures, and callback panics; option validation errors are only logged.
 
 The type `T` in `WithOnReload[T]` and `WithValidator[T]` must match the config type used with `Load[T]` or `NewLoader[T]`. A mismatch returns `ErrInvalidOption` from `Load` or `StartWatching` instead of being ignored.
+
+`Print` and `PrintTo(w, cfg)` print the config and mask fields with `secret=true` or names containing `SECRET`, `PASSWORD`, `TOKEN`, or `KEY`. A nil config prints `<nil>`.
 
 ### Errors
 
@@ -960,9 +986,11 @@ envx.ErrUnsupportedType    // Unsupported type
 envx.ErrProvider           // Provider failed
 envx.ErrWatchNotConfigured // StartWatching called without WithWatch
 envx.ErrInvalidOption      // Invalid option value
+envx.ErrInvalidKey         // Key violates naming rules (lowercase for auto-named field or unknown lowercase provider key)
+envx.ErrInvalidTag         // Reserved for invalid struct tag values
 ```
 
-All errors wrap their cause with `%w`, so `errors.Is` and `errors.As` work. `Load` collects every field error: one error returns `*envx.Error`, more than one returns `*envx.MultiError` with `Unwrap() []error`.
+All errors wrap their cause with `%w`, so `errors.Is` and `errors.As` work. `Load` collects every field parse/required error: one error returns `*envx.Error`, more than one returns `*envx.MultiError` with `Unwrap() []error`. Provider key validation stops at the first invalid key.
 
 ---
 

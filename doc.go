@@ -14,13 +14,18 @@
 //
 // # Key naming rules
 //
-// All providers (Env, Map, .env, JSON, and custom providers) follow the same
-// key rules.
+// All providers use the same field-key matching rules. Env ignores unrelated
+// lowercase variables, while other providers reject unknown lowercase keys
+// with ErrInvalidKey.
 //
 // When name is omitted, the field key is the field name in SCREAMING_SNAKE_CASE
 // (Port -> PORT, DatabaseURL -> DATABASE_URL) and the key must be
 // SCREAMING_SNAKE_CASE. A lowercase key for an auto-named field fails with
-// ErrInvalidKey.
+// ErrInvalidKey. A field with name matches the tag value exactly, whatever its
+// case. A nil nested pointer is optional unless the pointer field itself has
+// required=true; required leaves inside it are not checked while the pointer is
+// nil. An unexported embedded struct value is supported; an unexported embedded
+// pointer returns ErrUnsupportedType because it cannot be allocated.
 //
 // When name is present, envx matches the tag value exactly, whatever its case:
 // name=port matches port and does not match PORT; name=MyKey matches MyKey.
@@ -53,15 +58,19 @@
 //
 // # Enum validation
 //
-// Enum values are validated from the type itself by implementing Enum,
-// EnumValidator or encoding.TextUnmarshaler. The enum struct tag is not
-// supported. A field with no value keeps its zero value and skips enum
-// validation; use required=true when a value must be present.
+// Enum values are validated from the type itself. EnumValues and IsValid run
+// after parsing; EnumValues takes precedence and IsValid is called only when
+// Enum is absent or EnumValues is empty. An empty EnumValues list rejects every
+// loaded value. encoding.TextUnmarshaler decodes and validates during parsing
+// (UnmarshalText); its error is wrapped as ErrParse. The enum struct tag is not
+// supported. A field with no value keeps its zero value and skips validation;
+// use required=true when a value must be present.
 //
 // # Errors
 //
 // Load returns *Error for a single field error and *MultiError when more than
 // one field fails. Use errors.Is and errors.As to inspect sentinel errors and
 // the original causes. A type mismatch in WithOnReload or WithValidator returns
-// ErrInvalidOption from Load or StartWatching.
+// ErrInvalidOption from Load or StartWatching. ErrInvalidKey means a provider
+// key violates the key naming rules.
 package envx

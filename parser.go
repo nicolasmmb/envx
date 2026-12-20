@@ -41,9 +41,6 @@ func parsePlan(v reflect.Value, plan *structPlan, values map[string]any, prefix 
 
 	for _, fp := range plan.fields {
 		fv := v.Field(fp.index)
-		if !fv.CanSet() {
-			continue
-		}
 
 		switch fp.kind {
 		case planNested:
@@ -57,11 +54,21 @@ func parsePlan(v reflect.Value, plan *structPlan, values map[string]any, prefix 
 					}
 					continue
 				}
+				if !fv.CanSet() {
+					errs = append(errs, &Error{
+						Field: withPrefix(prefix, fp.key),
+						Err:   fmt.Errorf("%w: cannot allocate unexported embedded pointer %s", ErrUnsupportedType, fp.field.Name),
+					})
+					continue
+				}
 				fv.Set(reflect.New(fp.typ.Elem()))
 			}
 			errs = appendError(errs, parsePlan(fv.Elem(), fp.plan, values, prefix, logger))
 
 		default:
+			if !fv.CanSet() {
+				continue
+			}
 			key := withPrefix(prefix, fp.key)
 
 			val, ok := values[key]
@@ -239,31 +246,21 @@ func setField(fv reflect.Value, val any) error {
 }
 
 func setDuration(fv reflect.Value, val any) error {
-	switch v := val.(type) {
-	case string:
-		d, err := time.ParseDuration(v)
+	if text, ok := val.(string); ok {
+		d, err := time.ParseDuration(text)
 		if err != nil {
 			return err
 		}
+		if fv.OverflowInt(int64(d)) {
+			return fmt.Errorf("duration overflow: %v", d)
+		}
 		fv.SetInt(int64(d))
-	case int64:
-		if fv.OverflowInt(v) {
-			return fmt.Errorf("duration overflow: %d", v)
-		}
-		fv.SetInt(v)
-	case float64:
-		if math.IsNaN(v) || math.IsInf(v, 0) || math.Trunc(v) != v {
-			return fmt.Errorf("invalid duration value: %v", val)
-		}
-		n := int64(v)
-		if fv.OverflowInt(n) {
-			return fmt.Errorf("duration overflow: %v", val)
-		}
-		fv.SetInt(n)
-	default:
+		return nil
+	}
+	if _, ok := numericValue(val); !ok {
 		return fmt.Errorf("invalid duration type: %T", val)
 	}
-	return nil
+	return setIntValue(fv, val)
 }
 
 const (

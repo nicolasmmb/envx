@@ -310,3 +310,18 @@ func TestNativeEnum_OptionalMissingKeepsZero(t *testing.T) {
 		t.Fatalf("expected zero enum value, got %q", cfg.Env)
 	}
 }
+
+type emptyEnum string
+
+func (emptyEnum) EnumValues() []string { return nil }
+
+func TestNativeEnum_EmptyEnumValuesRejectsAnyValue(t *testing.T) {
+	type Config struct {
+		Env emptyEnum `envx:"name=ENVX_EMPTY_ENUM"`
+	}
+
+	_, err := Load[Config](WithProvider(Map(map[string]string{"ENVX_EMPTY_ENUM": "anything"})))
+	if !errors.Is(err, ErrParse) {
+		t.Fatalf("expected ErrParse for empty EnumValues list, got %v", err)
+	}
+}

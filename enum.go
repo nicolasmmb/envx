@@ -44,15 +44,13 @@ func validateNativeEnum(key string, fv reflect.Value) error {
 
 	if raw, ok := lookupInterface(fv, enumInterface); ok {
 		allowed := raw.(Enum).EnumValues()
-		if len(allowed) > 0 {
-			got := formatEnumValue(fv)
-			for _, option := range allowed {
-				if got == option {
-					return nil
-				}
+		got := formatEnumValue(fv)
+		for _, option := range allowed {
+			if got == option {
+				return nil
 			}
-			return &Error{Field: key, Err: fmt.Errorf("%w: %q not in enum (%s)", ErrParse, got, strings.Join(allowed, ", "))}
 		}
+		return &Error{Field: key, Err: fmt.Errorf("%w: %q not in enum (%s)", ErrParse, got, strings.Join(allowed, ", "))}
 	}
 
 	if raw, ok := lookupInterface(fv, enumValidatorInterface); ok {

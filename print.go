@@ -10,12 +10,14 @@ import (
 
 var secretMarkers = []string{"SECRET", "PASSWORD", "TOKEN", "KEY"}
 
-// Print writes cfg to stdout with secret values masked.
+// Print writes cfg to stdout with secret values masked. A field is masked when
+// secret=true or when its name contains SECRET, PASSWORD, TOKEN, or KEY.
 func Print[T any](cfg *T) {
 	PrintTo(os.Stdout, cfg)
 }
 
 // PrintTo writes cfg to w with secret values masked. A nil w writes to stdout.
+// A nil cfg prints "<nil>".
 func PrintTo[T any](w io.Writer, cfg *T) {
 	if w == nil {
 		w = os.Stdout

@@ -11,7 +11,9 @@ import (
 )
 
 // Load reads configuration into a new T using defaults, .env, custom providers,
-// and environment variables. It returns all field errors together in *MultiError.
+// and environment variables. It returns *Error when one field fails and
+// *MultiError when multiple fields fail. Provider and option errors are returned
+// directly as wrapped sentinel errors.
 func Load[T any](opts ...Option) (*T, error) {
 	_, cfg, err := loadInternal[T](opts...)
 	return cfg, err
@@ -98,6 +100,9 @@ func finalizeOptions[T any](o *options) {
 }
 
 func (l *Loader[T]) reloadConfig(o *options) {
+	l.reloadMu.Lock()
+	defer l.reloadMu.Unlock()
+
 	_, newConfig, err := loadInternal[T](l.opts...)
 	if err != nil {
 		l.logReloadError(o, "reload failed", err)
@@ -183,6 +188,7 @@ type Loader[T any] struct {
 	stop       chan struct{}
 	watchWG    sync.WaitGroup
 	mu         sync.RWMutex
+	reloadMu   sync.Mutex
 	isWatching bool
 	onReload   func(any, any)
 }
@@ -218,15 +224,18 @@ func (l *Loader[T]) loadLocked() (*T, error) {
 	return cfg, nil
 }
 
-// Get returns an independent deep copy of the current configuration.
-// The caller may modify the returned value without affecting the loader.
+// Get returns an independent copy of the current configuration. Exported
+// fields are deep-copied. Unexported struct fields are copied by value, so
+// reference values inside them (slices, maps, pointers) remain shared.
 func (l *Loader[T]) Get() *T {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
 	return deepCopy(l.config)
 }
 
-// Version returns how many times the configuration was loaded successfully.
+// Version returns the number of times the stored configuration was updated:
+// successful Load calls, the initial load performed by StartWatching, and
+// reloads that changed the configuration.
 func (l *Loader[T]) Version() int64 {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
@@ -235,7 +244,10 @@ func (l *Loader[T]) Version() int64 {
 
 // StartWatching starts polling the path from WithWatch until StopWatching is called.
 // It returns ErrWatchNotConfigured without WithWatch and ErrInvalidOption for bad
-// options. Calling StartWatching twice is a no-op.
+// options. Calling StartWatching twice is a no-op. If no configuration is loaded
+// yet, StartWatching loads it synchronously and returns any load error. Watched
+// file read errors are reported through the logger and WithOnReloadError while
+// the last good configuration is kept.
 func (l *Loader[T]) StartWatching() error {
 	l.mu.RLock()
 	watching := l.isWatching
@@ -263,6 +275,10 @@ func (l *Loader[T]) StartWatching() error {
 		return err
 	}
 
+	// Read the initial watched file before taking the lock so Get and Version
+	// are not blocked by file I/O.
+	watcher := newWatchLoop(l, o, os.ReadFile)
+
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.isWatching {
@@ -274,7 +290,6 @@ func (l *Loader[T]) StartWatching() error {
 	l.watchWG.Add(1)
 	l.isWatching = true
 
-	watcher := newWatchLoop(l, o, os.ReadFile)
 	go watcher.run(l.stop, &l.watchWG)
 
 	return nil

@@ -45,7 +45,9 @@ func WithProvider(p Provider) Option {
 	}
 }
 
-// WithPrefix makes envx read keys prefixed with PREFIX_ (upper-cased).
+// WithPrefix upper-cases prefix and adds it with "_" to field keys.
+// For non-prefix-aware providers (Map, File), unprefixed keys are automatically prefixed.
+// Explicit name tag values keep their case in the suffix: with prefix API, name=port matches API_port.
 func WithPrefix(prefix string) Option {
 	return func(o *options) {
 		o.prefix = strings.ToUpper(prefix)
@@ -60,7 +62,8 @@ func WithPrecedence(mode PrecedenceMode) Option {
 }
 
 // WithOutput sends package logs to w. A nil writer discards all logs.
-// The last call between WithOutput and WithLogger wins.
+// By default package logs are discarded. The last call among WithOutput,
+// WithLogger, and WithSlog wins.
 func WithOutput(w io.Writer) Option {
 	return func(o *options) {
 		o.logger = newWriterLogger(w)
@@ -68,7 +71,8 @@ func WithOutput(w io.Writer) Option {
 }
 
 // WithLogger sets the package logger. A nil logger discards all logs.
-// The last call between WithOutput and WithLogger wins.
+// By default package logs are discarded. The last call among WithOutput,
+// WithLogger, and WithSlog wins.
 func WithLogger(logger Logger) Option {
 	return func(o *options) {
 		if logger == nil {
@@ -79,8 +83,9 @@ func WithLogger(logger Logger) Option {
 	}
 }
 
-// WithSlog sends package logs to the given slog logger.
-// A nil logger discards all logs.
+// WithSlog sends package logs to the given slog logger at Info level.
+// A nil logger discards all logs. By default package logs are discarded.
+// The last call among WithOutput, WithLogger, and WithSlog wins.
 func WithSlog(logger *slog.Logger) Option {
 	return func(o *options) {
 		if logger == nil {
@@ -95,8 +100,10 @@ func WithSlog(logger *slog.Logger) Option {
 //
 // T must match the config type used with Load or NewLoader. A mismatch makes
 // Load and StartWatching return ErrInvalidOption.
-// Callbacks run one at a time in reload order. A panic is recovered and
-// reported to the logger and WithOnReloadError.
+// Only the last WithOnReload option is kept. Callbacks run one at a time in
+// reload order because reloads are serialized. A panic is recovered and
+// reported to the logger and WithOnReloadError. Do not call StopWatching from
+// inside the callback: it waits for the watcher goroutine.
 func WithOnReload[T any](fn func(old *T, new *T)) Option {
 	expected := reflect.TypeOf((*T)(nil))
 	return func(o *options) {
@@ -124,7 +131,9 @@ func optionTypeMismatch(o *options, optionName string, expected reflect.Type) er
 	return err
 }
 
-// WithOnReloadError registers a callback for reload and watcher errors.
+// WithOnReloadError registers a callback for initial-load errors, watcher read
+// errors, reload failures, and reload callback panics. Option validation errors
+// are only logged.
 func WithOnReloadError(fn func(error)) Option {
 	return func(o *options) {
 		o.onReloadError = fn
@@ -152,9 +161,15 @@ func WithValidator[T any](fn func(*T) error) Option {
 }
 
 // WithWatch watches path every interval and reloads the config when content changes.
-// StartWatching validates the path and requires interval > 0.
+// StartWatching requires a non-empty path and interval > 0. Missing or unreadable
+// files are reported through the logger and WithOnReloadError while watching
+// continues and keeps the last good config.
 func WithWatch(path string, interval time.Duration) Option {
 	return func(o *options) {
+		if strings.TrimSpace(path) == "" {
+			o.watchErr = fmt.Errorf("watch path must not be empty")
+			return
+		}
 		abs, err := filepath.Abs(path)
 		o.watchPath = abs
 		o.watchEvery = interval

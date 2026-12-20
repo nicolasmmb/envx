@@ -1182,8 +1182,11 @@ func TestMoreCoverageBranches(t *testing.T) {
 	if err := setDuration(reflect.ValueOf(&d).Elem(), "bad"); err == nil {
 		t.Fatal("expected setDuration parse error")
 	}
-	if err := setDuration(reflect.ValueOf(&d).Elem(), 1); err == nil {
-		t.Fatal("expected setDuration default error")
+	if err := setDuration(reflect.ValueOf(&d).Elem(), 1); err != nil {
+		t.Fatalf("setDuration int: %v", err)
+	}
+	if d != 1 {
+		t.Fatalf("expected duration 1ns, got %v", d)
 	}
 
 	var i int
