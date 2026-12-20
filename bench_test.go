@@ -57,9 +57,7 @@ func BenchmarkLoad_DefaultStackSmall(b *testing.B) {
 	b.Setenv("BENCH_TIMEOUT", "45s")
 
 	b.ReportAllocs()
-	b.ResetTimer()
-
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		cfg, err := Load[benchSmallConfig]()
 		if err != nil {
 			b.Fatalf("Load: %v", err)
@@ -86,9 +84,7 @@ func BenchmarkLoad_ComplexPrefixPointers(b *testing.B) {
 	}
 
 	b.ReportAllocs()
-	b.ResetTimer()
-
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		cfg, err := Load[benchComplexConfig](opts...)
 		if err != nil {
 			b.Fatalf("Load: %v", err)
@@ -112,9 +108,7 @@ func BenchmarkParseAndValidate_ComplexMap(b *testing.B) {
 	logger := newWriterLogger(io.Discard)
 
 	b.ReportAllocs()
-	b.ResetTimer()
-
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		var cfg benchComplexConfig
 		if err := parse(&cfg, values, "APPBENCH", logger); err != nil {
 			b.Fatalf("parse: %v", err)
@@ -131,8 +125,7 @@ var benchDotEnvValues map[string]string
 func BenchmarkParseDotEnv(b *testing.B) {
 	data := []byte("PORT=8080\nHOST=localhost\nDEBUG=true\nFEATURES=a,b,c\n")
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		benchDotEnvValues = parseDotEnv(data)
 	}
 }
