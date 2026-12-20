@@ -3,6 +3,7 @@ package envx
 import (
 	"crypto/sha256"
 	"fmt"
+	"maps"
 	"os"
 	"reflect"
 	"strings"
@@ -48,9 +49,7 @@ func loadInternal[T any](opts ...Option) (map[string]any, *T, error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		for k, val := range v {
-			values[k] = val
-		}
+		maps.Copy(values, v)
 	}
 
 	var cfg T
