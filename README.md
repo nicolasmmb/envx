@@ -700,6 +700,42 @@ JSON keys keep their exact case. Nested objects are flattened with `_` as writte
 
 ## 🧪 Examples
 
+Feature demos live in `example/features/<name>` and each one is self-contained:
+
+| Feature | Folder |
+|---|---|
+| Basic load + defaults | `example/features/load` |
+| `MustLoad` | `example/features/must_load` |
+| JSON file provider | `example/features/file_provider` |
+| Optional file | `example/features/file_optional` |
+| Map provider | `example/features/map_provider` |
+| Custom provider | `example/features/custom_provider` |
+| Prefix + prefixed defaults (`WithPrefix`) | `example/features/defaults_prefix` |
+| Precedence modes | `example/features/precedence` |
+| Key rules (`SCREAMING_SNAKE_CASE` / exact `name`) | `example/features/key_rules` |
+| Pointers and nested pointers | `example/features/pointers` |
+| Embedded structs | `example/features/embedded_structs` |
+| `EnumValues` | `example/features/enum_values` |
+| `EnumValidator` | `example/features/enum_validator` |
+| `encoding.TextUnmarshaler` | `example/features/text_unmarshaler` |
+| Slices + duration | `example/features/slices_duration` |
+| Validators | `example/features/validation` |
+| `MultiError` + `errors.Is/As` | `example/features/multi_error` |
+| `WithSlog` | `example/features/logger_slog` |
+| `WithOutput` | `example/features/logger_writer` |
+| Secret masking with `PrintTo` | `example/features/print` |
+| `BuildVersion` | `example/features/version` |
+| Watch + reload + `WithOnReloadError` | `example/features/watch_reload` |
+| Option type check (`ErrInvalidOption`) | `example/features/option_type_check` |
+
+Run any feature example from the repository root, for example:
+
+```bash
+go run ./example/features/key_rules
+```
+
+`example/full` combines most features in one program: prefix, `FileOptional`, `Map`, precedence, `WithSlog`, `EnumValues`, `EnumValidator`, `TextUnmarshaler`, embedded struct, pointers, slices, duration, `Validator` interface, `WithValidator`, reload callbacks, watcher, `PrintTo`, `BuildVersion`, `Get` copy and `MultiError`.
+
 <details>
 <summary><b>Web Server Configuration</b></summary>
 
