@@ -710,7 +710,7 @@ Feature demos live in `example/features/<name>` and each one is self-contained:
 | Optional file | `example/features/file_optional` |
 | Map provider | `example/features/map_provider` |
 | Custom provider | `example/features/custom_provider` |
-| Defaults with prefix | `example/features/defaults_prefix` |
+| Prefix + prefixed defaults (`WithPrefix`) | `example/features/defaults_prefix` |
 | Precedence modes | `example/features/precedence` |
 | Key rules (`SCREAMING_SNAKE_CASE` / exact `name`) | `example/features/key_rules` |
 | Pointers and nested pointers | `example/features/pointers` |
