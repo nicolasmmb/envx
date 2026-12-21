@@ -211,7 +211,7 @@ func setField(fv reflect.Value, val any) error {
 		fv.SetString(fmt.Sprintf("%v", val))
 
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		if fv.Type() == reflect.TypeOf(time.Duration(0)) {
+		if fv.Type() == durationType {
 			return setDuration(fv, val)
 		}
 		return setIntValue(fv, val)

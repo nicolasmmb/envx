@@ -10,10 +10,11 @@ import (
 )
 
 var (
-	timeType                 = reflect.TypeOf(time.Time{})
-	enumInterface            = reflect.TypeOf((*Enum)(nil)).Elem()
-	enumValidatorInterface   = reflect.TypeOf((*EnumValidator)(nil)).Elem()
-	textUnmarshalerInterface = reflect.TypeOf((*encoding.TextUnmarshaler)(nil)).Elem()
+	timeType                 = reflect.TypeFor[time.Time]()
+	enumInterface            = reflect.TypeFor[Enum]()
+	enumValidatorInterface   = reflect.TypeFor[EnumValidator]()
+	textUnmarshalerInterface = reflect.TypeFor[encoding.TextUnmarshaler]()
+	durationType             = reflect.TypeFor[time.Duration]()
 )
 
 // validateNativeEnum validates a field against the enum contracts implemented
